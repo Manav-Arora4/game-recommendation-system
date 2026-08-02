@@ -1,0 +1,598 @@
+"""
+Hybrid Recommender — Inference & Explanation Engine
+=====================================================
+The central class that orchestrates all three models at inference time.
+
+Architecture:
+  HybridRecommender
+    ├── LightFM model         (collaborative filtering)
+    ├── FAISS index           (content-based ANN search)
+    ├── PopularityRanker      (popularity signal)
+    ├── HybridRanker          (score fusion + MMR diversity)
+    └── ExplanationGenerator  (why-this-was-recommended text)
+
+Cold-start strategy:
+  If a user has fewer than MIN_CF_INTERACTIONS games in the matrix,
+  collaborative filtering cannot produce meaningful predictions.
+  In this case:
+    1. Use content-based recommendations from their known game IDs (or genre prefs).
+    2. Blend with popularity scores for safe fallback.
+    3. Skip CF entirely (or set cf_weight=0 for cold-start users).
+
+Inference latency target: < 200ms after models are loaded into memory.
+  - LightFM predict for 50K items: ~50ms on CPU
+  - FAISS IVFFlat search: ~1ms
+  - Score fusion + MMR: ~5ms
+  - Redis cache hit: ~1ms
+"""
+
+import logging
+import pickle
+import time
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional, Set, Tuple
+
+import numpy as np
+import pandas as pd
+from scipy import sparse
+
+from ml.config import (
+    COLLAB_DIR,
+    CONTENT_DIR,
+    EMBEDDING,
+    GAME_ID_MAP_PATH,
+    GAMES_FEATURES_PATH,
+    HYBRID,
+    LIGHTFM_MODEL_PATH,
+    POPULARITY_SCORES_PATH,
+    USER_ID_MAP_PATH,
+    INTERACTION_MATRIX_PATH,
+)
+from ml.content_based import (
+    build_cb_score_map,
+    load_content_artifacts,
+    load_faiss_index,
+    recommend_from_library,
+    recommend_from_seeds,
+)
+from ml.ranking import HybridRanker, PopularityRanker
+
+log = logging.getLogger(__name__)
+
+# A user needs at least this many interactions in the matrix to use CF
+MIN_CF_INTERACTIONS = 3
+
+
+# ─── Data classes ─────────────────────────────────────────────────────────────
+
+@dataclass
+class UserContext:
+    """
+    All information we know about the requesting user.
+    Populated from Steam API + DB before calling the recommender.
+    """
+    # Internal dataset user_id (None if new user not in training data)
+    user_id: Optional[int] = None
+
+    # Steam library: list of (app_id, playtime_hours) tuples
+    owned_games: List[Tuple[int, float]] = field(default_factory=list)
+
+    # Top N most-played games — used as seeds for explanation generation
+    top_played_games: List[Tuple[int, float]] = field(default_factory=list)
+
+    # Favorite genres/tags (from genre preference survey or inferred)
+    favorite_tags: List[str] = field(default_factory=list)
+
+    # Games explicitly marked as "not interested" by the user
+    excluded_app_ids: Set[int] = field(default_factory=set)
+
+    @property
+    def owned_app_ids(self) -> List[int]:
+        return [g[0] for g in self.owned_games]
+
+    @property
+    def owned_playtimes(self) -> List[float]:
+        return [g[1] for g in self.owned_games]
+
+    @property
+    def is_cold_start(self) -> bool:
+        """True if we have very few owned games to work with."""
+        return len(self.owned_games) < MIN_CF_INTERACTIONS
+
+
+@dataclass
+class RecommendationResult:
+    """A single recommendation with all scoring details and explanation."""
+    app_id: int
+    rank: int
+    hybrid_score: float
+    cf_score: float
+    cb_score: float
+    pop_score: float
+    match_pct: float
+    explanation: str
+    explanation_type: str    # "cf", "cb", "pop", "cold_start", "genre"
+    seed_game_id: Optional[int] = None   # Which game triggered this rec (for CB)
+
+
+# ─── Explanation Generator ────────────────────────────────────────────────────
+
+class ExplanationGenerator:
+    """
+    Generates human-readable explanations for each recommendation.
+
+    Chooses the most relevant explanation template based on which signal
+    was strongest for that recommendation.
+
+    Template categories:
+      - CF (collaborative): "Players who loved X also play this"
+      - CB (content-based): "Similar to X — shares genres/mechanics"
+      - Popularity: "Highly rated in your favorite genres"
+      - Genre match: "Matches your taste in [RPG, Strategy, ...]"
+      - Cold-start: "Trending and well-reviewed — explore something new"
+    """
+
+    # CF-based templates (behavioral similarity signal)
+    CF_TEMPLATES = [
+        "Players who loved {seed} also recommend this",
+        "Fans of {seed} consistently enjoy this game",
+        "This is a favorite among players with similar taste to yours",
+        "Players who put {hours}+ hours into {seed} love this",
+        "Highly recommended by players who share your gaming profile",
+    ]
+
+    # CB-based templates (content/tag similarity signal)
+    CB_TEMPLATES = [
+        "Similar to {seed} — shares {tag1} and {tag2} gameplay",
+        "Matches your interest in {tag1} games",
+        "Because you play {tag1} games like {seed}",
+        "Same mechanics and genre as {seed}",
+        "Features {tag1} gameplay you enjoy based on your library",
+    ]
+
+    # Popularity-based templates
+    POP_TEMPLATES = [
+        "One of the highest-rated games in {tag1}",
+        "Critically acclaimed with {positive_ratio}% positive reviews",
+        "A must-play in the {tag1} genre with {review_count}+ reviews",
+        "Beloved by the gaming community — {positive_ratio}% positive",
+    ]
+
+    # Cold-start / genre-based templates
+    COLD_TEMPLATES = [
+        "Highly rated and matches your interest in {tag1}",
+        "Trending and top-rated in {tag1}",
+        "A great starting point in {tag1} — loved by newcomers and veterans",
+        "Excellent entry in {tag1} with {positive_ratio}% positive reviews",
+    ]
+
+    def __init__(self, games_df: pd.DataFrame):
+        """
+        Args:
+            games_df: Full games DataFrame with title, tags, positive_ratio, user_reviews.
+        """
+        self._games = games_df.set_index("app_id")
+        self._rng = np.random.default_rng(42)
+
+    def _game_title(self, app_id: int) -> str:
+        try:
+            return str(self._games.loc[app_id, "title"])
+        except KeyError:
+            return f"Game #{app_id}"
+
+    def _top_tags(self, app_id: int, n: int = 2) -> List[str]:
+        try:
+            tags = self._games.loc[app_id, "tags"]
+            return tags[:n] if isinstance(tags, list) else []
+        except KeyError:
+            return []
+
+    def _positive_ratio(self, app_id: int) -> str:
+        try:
+            val = self._games.loc[app_id, "positive_ratio"]
+            return f"{int(val)}" if not pd.isna(val) else "N/A"
+        except KeyError:
+            return "N/A"
+
+    def _review_count(self, app_id: int) -> str:
+        try:
+            val = self._games.loc[app_id, "user_reviews"]
+            if pd.isna(val):
+                return "many"
+            if val >= 1_000_000:
+                return f"{val/1_000_000:.1f}M"
+            if val >= 1_000:
+                return f"{int(val/1000)}K"
+            return str(int(val))
+        except KeyError:
+            return "many"
+
+    def generate(
+        self,
+        rec_app_id: int,
+        cf_score: float,
+        cb_score: float,
+        pop_score: float,
+        seed_game_id: Optional[int],
+        user_context: "UserContext",
+        top_played_titles: Optional[List[Tuple[int, float]]] = None,
+    ) -> Tuple[str, str]:
+        """
+        Generate the best explanation for a recommendation.
+
+        Returns:
+            (explanation_text, explanation_type)
+        """
+        tags = self._top_tags(rec_app_id, n=2)
+        tag1 = tags[0] if tags else "this genre"
+        tag2 = tags[1] if len(tags) > 1 else tag1
+
+        pos_ratio = self._positive_ratio(rec_app_id)
+        review_count = self._review_count(rec_app_id)
+
+        # Determine which signal was most influential
+        dominant = max(
+            [("cf", cf_score), ("cb", cb_score), ("pop", pop_score)],
+            key=lambda x: x[1],
+        )[0]
+
+        # Cold-start path
+        if user_context.is_cold_start or dominant == "pop":
+            template = self._rng.choice(self.COLD_TEMPLATES)
+            text = template.format(
+                tag1=tag1,
+                positive_ratio=pos_ratio,
+                review_count=review_count,
+            )
+            return text, "cold_start" if user_context.is_cold_start else "pop"
+
+        seed_title = self._game_title(seed_game_id) if seed_game_id else None
+
+        # Get hours for the seed game from context
+        seed_hours = 0
+        if seed_game_id:
+            for gid, hrs in user_context.owned_games:
+                if gid == seed_game_id:
+                    seed_hours = int(hrs)
+                    break
+
+        if dominant == "cf" and seed_title:
+            template = self._rng.choice(self.CF_TEMPLATES)
+            text = template.format(
+                seed=seed_title,
+                hours=seed_hours if seed_hours > 10 else 50,
+                tag1=tag1,
+            )
+            return text, "cf"
+
+        if dominant == "cb" and seed_title:
+            template = self._rng.choice(self.CB_TEMPLATES)
+            text = template.format(
+                seed=seed_title,
+                tag1=tag1,
+                tag2=tag2,
+            )
+            return text, "cb"
+
+        # Fallback to genre explanation
+        user_fav = user_context.favorite_tags[0] if user_context.favorite_tags else tag1
+        return f"Matches your interest in {user_fav} games", "genre"
+
+
+# ─── Main Recommender Class ───────────────────────────────────────────────────
+
+class HybridRecommender:
+    """
+    Production inference class for the hybrid recommendation system.
+
+    Load once at application startup (FastAPI lifespan), then call recommend()
+    for each request. All heavy objects are held in memory.
+
+    Example:
+        rec = HybridRecommender()
+        rec.load()
+        results = rec.recommend(user_context, n=20)
+    """
+
+    def __init__(
+        self,
+        cf_weight: float = HYBRID.cf_weight,
+        cb_weight: float = HYBRID.cb_weight,
+        pop_weight: float = HYBRID.pop_weight,
+        diversity_factor: float = HYBRID.diversity_factor,
+    ):
+        self.cf_weight = cf_weight
+        self.cb_weight = cb_weight
+        self.pop_weight = pop_weight
+        self.diversity_factor = diversity_factor
+
+        # Will be populated by load()
+        self._lightfm_model = None
+        self._item_features = None
+        self._interaction_matrix: Optional[sparse.csr_matrix] = None
+        self._user_id_map: Optional[Dict[int, int]] = None    # steam_dataset_user_id → row
+        self._game_id_map: Optional[Dict[int, int]] = None    # app_id → col
+        self._idx_to_game_id: Optional[Dict[int, int]] = None # col → app_id
+        self._embeddings: Optional[np.ndarray] = None
+        self._game_id_to_embed_idx: Optional[Dict[int, int]] = None
+        self._embed_idx_to_game_id: Optional[Dict[int, int]] = None
+        self._faiss_index = None
+        self._games_df: Optional[pd.DataFrame] = None
+        self._popularity_ranker: Optional[PopularityRanker] = None
+        self._hybrid_ranker: Optional[HybridRanker] = None
+        self._explanation_gen: Optional[ExplanationGenerator] = None
+        self._loaded = False
+
+    def load(self) -> None:
+        """
+        Load all model artifacts into memory.
+        Call this ONCE at application startup.
+        """
+        t0 = time.time()
+        log.info("Loading HybridRecommender artifacts ...")
+
+        # 1. Collaborative filtering
+        from ml.collaborative import load_collaborative_model
+        self._lightfm_model, self._item_features = load_collaborative_model()
+
+        # 2. ID maps
+        with open(USER_ID_MAP_PATH, "rb") as f:
+            self._user_id_map = pickle.load(f)
+        with open(GAME_ID_MAP_PATH, "rb") as f:
+            self._game_id_map = pickle.load(f)
+        self._idx_to_game_id = {v: k for k, v in self._game_id_map.items()}
+
+        # 3. Interaction matrix (for cold-start detection)
+        self._interaction_matrix = sparse.load_npz(str(INTERACTION_MATRIX_PATH))
+
+        # 4. Content-based artifacts
+        (
+            self._embeddings,
+            self._game_id_to_embed_idx,
+            self._embed_idx_to_game_id,
+        ) = load_content_artifacts()
+        self._faiss_index = load_faiss_index()
+
+        # 5. Games DataFrame
+        self._games_df = pd.read_parquet(str(GAMES_FEATURES_PATH))
+
+        # 6. Popularity + Hybrid rankers
+        self._popularity_ranker = PopularityRanker()
+        self._popularity_ranker.load()
+
+        self._hybrid_ranker = HybridRanker(
+            self._popularity_ranker,
+            cf_weight=self.cf_weight,
+            cb_weight=self.cb_weight,
+            pop_weight=self.pop_weight,
+            diversity_factor=self.diversity_factor,
+        )
+
+        # 7. Explanation generator
+        self._explanation_gen = ExplanationGenerator(self._games_df)
+
+        self._loaded = True
+        elapsed = time.time() - t0
+        log.info(f"HybridRecommender ready in {elapsed:.2f}s")
+
+    def recommend(
+        self,
+        user_context: UserContext,
+        n: int = HYBRID.top_n,
+    ) -> List[RecommendationResult]:
+        """
+        Generate n personalized recommendations for a user.
+
+        Args:
+            user_context: All known information about the user.
+            n           : Number of recommendations to return.
+
+        Returns:
+            List of RecommendationResult, sorted by rank.
+        """
+        assert self._loaded, "Call load() before recommend()"
+        t0 = time.time()
+
+        excluded = user_context.excluded_app_ids | set(user_context.owned_app_ids)
+
+        # ── Step 1: Get CF candidates ─────────────────────────────────────────
+        cf_scores: Dict[int, float] = {}
+        cf_available = False
+
+        user_internal_id = self._user_id_map.get(user_context.user_id) \
+            if user_context.user_id else None
+
+        if user_internal_id is not None and not user_context.is_cold_start:
+            from ml.collaborative import get_top_k_for_user
+            n_items = self._interaction_matrix.shape[1]
+
+            # Convert owned app_ids to matrix column indices for exclusion
+            owned_col_ids = np.array([
+                self._game_id_map[aid]
+                for aid in user_context.owned_app_ids
+                if aid in self._game_id_map
+            ], dtype=np.int32)
+
+            # Retrieve top-200 CF candidates (wide pool before hybrid re-ranking)
+            cf_top_indices, cf_top_scores = get_top_k_for_user(
+                self._lightfm_model,
+                user_internal_id,
+                n_items,
+                top_k=200,
+                exclude_item_ids=owned_col_ids,
+                item_features=self._item_features,
+            )
+
+            cf_scores = {
+                self._idx_to_game_id[int(idx)]: float(score)
+                for idx, score in zip(cf_top_indices, cf_top_scores)
+                if int(idx) in self._idx_to_game_id
+                and self._idx_to_game_id[int(idx)] not in excluded
+            }
+            cf_available = len(cf_scores) > 0
+
+        # ── Step 2: Get CB candidates ─────────────────────────────────────────
+        cb_recs = recommend_from_library(
+            owned_game_ids=user_context.owned_app_ids,
+            playtime_hours=user_context.owned_playtimes,
+            game_id_to_idx=self._game_id_to_embed_idx,
+            idx_to_game_id=self._embed_idx_to_game_id,
+            embeddings=self._embeddings,
+            index=self._faiss_index,
+            top_k=200,
+            exclude_owned=True,
+        )
+        cb_scores = build_cb_score_map(cb_recs)
+        # Remove excluded games
+        cb_scores = {k: v for k, v in cb_scores.items() if k not in excluded}
+
+        # ── Step 3: Merge candidate pools ────────────────────────────────────
+        all_candidates = list(set(cf_scores.keys()) | set(cb_scores.keys()))
+
+        # If no candidates found at all (brand new user with no owned games)
+        if not all_candidates:
+            return self._popularity_fallback(n, excluded)
+
+        # ── Step 4: Hybrid ranking ────────────────────────────────────────────
+        # Adjust weights if CF is unavailable (cold-start)
+        if not cf_available:
+            log.info("Cold-start user — using CB+Pop only")
+            ranker = HybridRanker(
+                self._popularity_ranker,
+                cf_weight=0.0,
+                cb_weight=0.7,
+                pop_weight=0.3,
+                diversity_factor=self.diversity_factor,
+            )
+        else:
+            ranker = self._hybrid_ranker
+
+        ranked = ranker.rank(
+            candidate_app_ids=all_candidates,
+            cf_scores=cf_scores,
+            cb_scores=cb_scores,
+            top_n=n,
+            apply_diversity=True,
+            games_df=self._games_df,
+        )
+
+        # ── Step 5: Build explanations ────────────────────────────────────────
+        # Find seed games: the top 3 most-played games that appear in CB seeds
+        seed_game_ids = [g[0] for g in user_context.top_played_games[:3]]
+        seed_rec_map: Dict[int, int] = {}   # rec_app_id → seed_app_id
+
+        if seed_game_ids and self._game_id_to_embed_idx:
+            seed_neighbors = recommend_from_seeds(
+                seed_game_ids=seed_game_ids,
+                game_id_to_idx=self._game_id_to_embed_idx,
+                idx_to_game_id=self._embed_idx_to_game_id,
+                embeddings=self._embeddings,
+                index=self._faiss_index,
+                top_k=30,
+                exclude_ids=excluded,
+            )
+            for seed_id, neighbors in seed_neighbors.items():
+                for (rec_id, _) in neighbors:
+                    if rec_id not in seed_rec_map:
+                        seed_rec_map[rec_id] = seed_id
+
+        results = []
+        for item in ranked:
+            app_id = item["app_id"]
+            seed_id = seed_rec_map.get(app_id) or (seed_game_ids[0] if seed_game_ids else None)
+
+            explanation, exp_type = self._explanation_gen.generate(
+                rec_app_id=app_id,
+                cf_score=item["cf_score"],
+                cb_score=item["cb_score"],
+                pop_score=item["pop_score"],
+                seed_game_id=seed_id,
+                user_context=user_context,
+            )
+
+            results.append(RecommendationResult(
+                app_id=app_id,
+                rank=item["rank"],
+                hybrid_score=item["hybrid_score"],
+                cf_score=item["cf_score"],
+                cb_score=item["cb_score"],
+                pop_score=item["pop_score"],
+                match_pct=item["match_pct"],
+                explanation=explanation,
+                explanation_type=exp_type,
+                seed_game_id=seed_id,
+            ))
+
+        elapsed_ms = (time.time() - t0) * 1000
+        log.info(f"recommend() completed in {elapsed_ms:.1f}ms for {len(results)} recs")
+        return results
+
+    def _popularity_fallback(
+        self,
+        n: int,
+        excluded: Set[int],
+    ) -> List[RecommendationResult]:
+        """
+        Pure popularity-based fallback for users with no library data.
+        Returns the top-N games by popularity score.
+        """
+        log.info("No owned games — returning popularity fallback recommendations.")
+        pop_ranker = self._popularity_ranker
+
+        all_game_ids = list(self._game_id_to_embed_idx.keys())
+        scored = [
+            (gid, pop_ranker.score(gid))
+            for gid in all_game_ids
+            if gid not in excluded
+        ]
+        scored.sort(key=lambda x: x[1], reverse=True)
+        top = scored[:n]
+
+        results = []
+        for rank, (app_id, pop_score) in enumerate(top, start=1):
+            tags = []
+            try:
+                row = self._games_df[self._games_df["app_id"] == app_id].iloc[0]
+                tags = row.get("tags", []) or []
+            except IndexError:
+                pass
+
+            tag1 = tags[0] if tags else "gaming"
+            results.append(RecommendationResult(
+                app_id=app_id,
+                rank=rank,
+                hybrid_score=pop_score,
+                cf_score=0.0,
+                cb_score=0.0,
+                pop_score=pop_score,
+                match_pct=round(pop_score * 100, 1),
+                explanation=f"Top-rated in {tag1} — explore something new",
+                explanation_type="cold_start",
+                seed_game_id=None,
+            ))
+        return results
+
+    def get_similar_games(
+        self,
+        app_id: int,
+        top_k: int = 10,
+        exclude_ids: Optional[Set[int]] = None,
+    ) -> List[Dict]:
+        """
+        Find games similar to a specific game (for game detail page).
+
+        Returns list of {app_id, similarity_score} dicts.
+        """
+        assert self._loaded, "Call load() before get_similar_games()"
+
+        from ml.content_based import find_similar_to_vector, get_game_embedding
+
+        vec = get_game_embedding(app_id, self._game_id_to_embed_idx, self._embeddings)
+        if vec is None:
+            return []
+
+        exc = (exclude_ids or set()) | {app_id}
+        similar = find_similar_to_vector(
+            vec, self._faiss_index, self._embed_idx_to_game_id, top_k, exc
+        )
+        return [{"app_id": gid, "similarity_score": round(score, 4)} for gid, score in similar]

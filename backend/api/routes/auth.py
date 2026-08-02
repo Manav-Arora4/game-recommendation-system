@@ -1,0 +1,153 @@
+"""
+Authentication Routes
+======================
+Steam OpenID login flow:
+  1. GET  /auth/steam/login        → redirect URL to Steam
+  2. GET  /auth/steam/callback     → Steam redirects here after login → returns JWT
+"""
+
+import logging
+from datetime import datetime, timezone
+from urllib.parse import urlencode
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi.responses import RedirectResponse
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
+
+from backend.database import get_db
+from backend.models.models import User
+from backend.schemas.schemas import SteamLoginURL, TokenResponse
+from backend.services.steam_service import (
+    build_steam_login_url,
+    create_access_token,
+    get_player_summary,
+    verify_steam_openid,
+)
+from backend.config import get_settings
+
+log = logging.getLogger(__name__)
+router = APIRouter()
+settings = get_settings()
+
+
+@router.get("/steam/login", response_model=SteamLoginURL, summary="Get Steam login URL")
+async def steam_login(request: Request):
+    """
+    Returns the Steam OpenID login URL.
+    The frontend redirects the user to this URL.
+    After Steam authentication, the user is returned to /auth/steam/callback.
+    """
+    callback_url = str(request.base_url).rstrip("/") + "/auth/steam/callback"
+    login_url = build_steam_login_url(return_url=callback_url)
+    return SteamLoginURL(url=login_url)
+
+
+@router.get("/steam/callback", summary="Steam OpenID callback")
+async def steam_callback(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Steam redirects here after the user authenticates.
+    We verify the OpenID signature, fetch the Steam profile,
+    upsert the user in our DB, and issue a JWT.
+
+    Then we redirect to the frontend with the token in the URL fragment.
+    """
+    params = dict(request.query_params)
+
+    # Verify with Steam
+    steam_id = await verify_steam_openid(params)
+    if not steam_id:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Steam authentication failed",
+        )
+
+    # Fetch Steam profile
+    profile = await get_player_summary(steam_id) or {}
+
+    # Upsert user in database
+    result = await db.execute(select(User).where(User.steam_id == steam_id))
+    user = result.scalar_one_or_none()
+
+    if user is None:
+        user = User(
+            steam_id=steam_id,
+            username=profile.get("personaname"),
+            avatar_url=profile.get("avatarfull"),
+            profile_url=profile.get("profileurl"),
+            country_code=profile.get("loccountrycode"),
+        )
+        db.add(user)
+    else:
+        # Update profile info on every login
+        user.username    = profile.get("personaname", user.username)
+        user.avatar_url  = profile.get("avatarfull",  user.avatar_url)
+        user.profile_url = profile.get("profileurl",  user.profile_url)
+        user.country_code = profile.get("loccountrycode", user.country_code)
+
+    await db.commit()
+    await db.refresh(user)
+
+    # Issue JWT
+    token, expires_in = create_access_token(steam_id, str(user.id))
+
+    # Redirect to frontend with token
+    frontend_url = settings.STEAM_REALM
+    redirect_url = f"{frontend_url}/auth/callback#token={token}&expires_in={expires_in}"
+    return RedirectResponse(url=redirect_url, status_code=302)
+
+
+from pydantic import BaseModel
+
+class SteamIDConnectRequest(BaseModel):
+    steam_id: str
+
+@router.post("/steam/connect_id", response_model=TokenResponse, summary="Connect via Steam ID or Username")
+async def connect_steam_id(
+    body: SteamIDConnectRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    raw_id = body.steam_id.strip()
+    if not raw_id:
+        raise HTTPException(status_code=400, detail="Steam ID cannot be empty.")
+
+    steam_id = "".join(filter(str.isdigit, raw_id)) or raw_id
+    profile = await get_player_summary(steam_id) or {}
+    username = profile.get("personaname") or f"Player {steam_id[-4:]}"
+
+    # Upsert user in DB
+    result = await db.execute(select(User).where(User.steam_id == steam_id))
+    user = result.scalar_one_or_none()
+
+    if user is None:
+        user = User(
+            steam_id=steam_id,
+            username=username,
+            avatar_url=profile.get("avatarfull"),
+            profile_url=profile.get("profileurl") or f"https://steamcommunity.com/profiles/{steam_id}",
+            country_code=profile.get("loccountrycode"),
+        )
+        db.add(user)
+    else:
+        if profile.get("personaname"):
+            user.username = profile.get("personaname")
+        if profile.get("avatarfull"):
+            user.avatar_url = profile.get("avatarfull")
+
+    await db.commit()
+    await db.refresh(user)
+
+    token, expires_in = create_access_token(steam_id, str(user.id))
+    return TokenResponse(access_token=token, token_type="bearer", expires_in=expires_in)
+
+
+@router.post("/logout", summary="Logout (client-side token discard)")
+async def logout():
+    """
+    JWT is stateless — logout is handled client-side by discarding the token.
+    This endpoint exists for API completeness and future token blacklisting.
+    """
+    return {"message": "Logged out successfully. Discard your token."}

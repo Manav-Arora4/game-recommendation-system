@@ -1,0 +1,186 @@
+"""
+Games Routes
+=============
+GET  /games/search       → full-text + filter search
+GET  /games/{app_id}     → game detail
+GET  /games/tags         → all available tags
+"""
+
+import hashlib
+import logging
+from typing import List, Optional
+
+import pandas as pd
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+
+from backend.cache.redis_client import cache_get, cache_set, get_redis, search_cache_key
+from backend.schemas.schemas import GameDetail, GameSearchRequest, GameSearchResponse, GameSearchResult
+from backend.config import get_settings
+from backend.services.artwork_service import generate_steam_artwork_urls
+
+log = logging.getLogger(__name__)
+router = APIRouter()
+settings = get_settings()
+
+
+def _get_games_df(request: Request) -> Optional[pd.DataFrame]:
+    """Get the games DataFrame from the recommender's in-memory state."""
+    try:
+        rec = request.app.state.get_recommender()
+        return rec._games_df
+    except Exception:
+        return None
+
+
+@router.get("/search", response_model=GameSearchResponse, summary="Search game catalog")
+async def search_games(
+    request: Request,
+    q: str = Query(default="", description="Title search query"),
+    tags: Optional[List[str]] = Query(default=None, description="Filter by tags"),
+    min_positive_ratio: Optional[float] = Query(default=None, ge=0, le=100),
+    max_price: Optional[float] = Query(default=None, ge=0),
+    rating: Optional[str] = Query(default=None),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    redis=Depends(get_redis),
+):
+    """
+    Search the game catalog with optional filters.
+    Results are ordered by popularity score (descending).
+    """
+    gdf = _get_games_df(request)
+    if gdf is None:
+        raise HTTPException(status_code=503, detail="Game catalog not yet loaded.")
+
+    # Build cache key from all filter params
+    filter_hash = hashlib.md5(
+        f"{q}|{tags}|{min_positive_ratio}|{max_price}|{rating}|{page}|{page_size}".encode()
+    ).hexdigest()[:12]
+    cache_key = f"search:v1:{filter_hash}"
+
+    cached = await cache_get(cache_key, redis)
+    if cached:
+        return GameSearchResponse(**cached)
+
+    df = gdf.copy()
+
+    # Text search on title
+    if q.strip():
+        mask = df["title"].str.contains(q.strip(), case=False, na=False)
+        df = df[mask]
+
+    # Tag filter
+    if tags:
+        def has_all_tags(tag_list, required):
+            if not isinstance(tag_list, list):
+                return False
+            return all(t in tag_list for t in required)
+        df = df[df["tags"].apply(lambda tl: has_all_tags(tl, tags))]
+
+    # Numeric filters
+    if min_positive_ratio is not None:
+        df = df[df["positive_ratio"] >= min_positive_ratio]
+    if max_price is not None:
+        df = df[df["price_final"] <= max_price]
+    if rating:
+        df = df[df["rating"] == rating]
+
+    total = len(df)
+    total_pages = max(1, (total + page_size - 1) // page_size)
+
+    # Sort by positive_ratio then user_reviews
+    df = df.sort_values(["positive_ratio", "user_reviews"], ascending=False)
+
+    # Paginate
+    start = (page - 1) * page_size
+    page_df = df.iloc[start: start + page_size]
+
+    results = []
+    for _, row in page_df.iterrows():
+        aid = int(row["app_id"])
+        results.append(GameSearchResult(
+            app_id=aid,
+            title=str(row.get("title", "")),
+            rating=str(row.get("rating", "")) or None,
+            positive_ratio=float(row.get("positive_ratio", 0)) or None,
+            price_final=float(row.get("price_final", 0)),
+            tags=row.get("tags", []) if isinstance(row.get("tags"), list) else [],
+            artwork=generate_steam_artwork_urls(aid),
+        ))
+
+    response = GameSearchResponse(
+        results=results,
+        total=total,
+        page=page,
+        page_size=page_size,
+        total_pages=total_pages,
+    )
+
+    # Cache for 10 minutes
+    await cache_set(cache_key, response.model_dump(), redis, ttl=600)
+    return response
+
+
+@router.get("/tags", summary="Get all available tags")
+async def get_all_tags(request: Request, redis=Depends(get_redis)):
+    """Returns all 441 unique tags discovered in the dataset."""
+    cached = await cache_get("tags:v1:all", redis)
+    if cached:
+        return cached
+
+    gdf = _get_games_df(request)
+    if gdf is None:
+        raise HTTPException(status_code=503, detail="Game catalog not yet loaded.")
+
+    all_tags = set()
+    for tags in gdf["tags"].dropna():
+        if isinstance(tags, list):
+            all_tags.update(tags)
+
+    result = {"tags": sorted(all_tags), "total": len(all_tags)}
+    await cache_set("tags:v1:all", result, redis, ttl=86400)  # 24h
+    return result
+
+
+@router.get("/{app_id}", response_model=GameDetail, summary="Get game detail")
+async def get_game(
+    app_id: int,
+    request: Request,
+    redis=Depends(get_redis),
+):
+    """Returns full game detail including metadata (tags, description)."""
+    cache_key = f"game:v1:{app_id}"
+    cached = await cache_get(cache_key, redis)
+    if cached:
+        return GameDetail(**cached)
+
+    gdf = _get_games_df(request)
+    if gdf is None:
+        raise HTTPException(status_code=503, detail="Game catalog not yet loaded.")
+
+    rows = gdf[gdf["app_id"] == app_id]
+    if rows.empty:
+        raise HTTPException(status_code=404, detail=f"Game {app_id} not found")
+
+    row = rows.iloc[0]
+    detail = GameDetail(
+        app_id=int(row["app_id"]),
+        title=str(row.get("title", "")),
+        date_release=str(row.get("date_release", "")) or None,
+        win=bool(row.get("win", True)),
+        mac=bool(row.get("mac", False)),
+        linux=bool(row.get("linux", False)),
+        steam_deck=bool(row.get("steam_deck", False)),
+        rating=str(row.get("rating", "")) or None,
+        positive_ratio=float(row.get("positive_ratio", 0)) or None,
+        user_reviews=int(row.get("user_reviews", 0)) or None,
+        price_final=float(row.get("price_final", 0)),
+        price_original=float(row.get("price_original", 0)),
+        discount=float(row.get("discount", 0)),
+        description=str(row.get("description", "")) or None,
+        tags=row.get("tags", []) if isinstance(row.get("tags"), list) else [],
+        artwork=generate_steam_artwork_urls(app_id),
+    )
+
+    await cache_set(cache_key, detail.model_dump(), redis, ttl=3600)
+    return detail

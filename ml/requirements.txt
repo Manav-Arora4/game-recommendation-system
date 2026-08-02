@@ -1,0 +1,24 @@
+# ─── Core Scientific Stack ────────────────────────────────────────────────────
+numpy==1.26.4
+pandas==2.2.2
+scipy==1.13.1
+scikit-learn==1.5.0
+pyarrow==16.1.0           # Parquet support for fast artifact I/O
+
+# ─── Collaborative Filtering ──────────────────────────────────────────────────
+lightfm==1.17             # Hybrid matrix factorization (WARP loss)
+
+# ─── Embeddings ───────────────────────────────────────────────────────────────
+sentence-transformers==3.0.1
+torch==2.3.1              # Required by sentence-transformers (CPU/GPU)
+transformers==4.41.2
+
+# ─── Vector Search ────────────────────────────────────────────────────────────
+faiss-cpu==1.8.0          # Use faiss-gpu if CUDA is available
+
+# ─── Training Utilities ───────────────────────────────────────────────────────
+joblib==1.4.2             # Model serialization
+tqdm==4.66.4              # Progress bars
+
+# ─── Testing ──────────────────────────────────────────────────────────────────
+pytest==8.2.2

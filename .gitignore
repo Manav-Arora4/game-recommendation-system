@@ -1,0 +1,54 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+
+# Virtual Environments
+venv/
+.venv/
+env/
+ENV/
+
+# Large Datasets (Never commit data CSVs/JSONs)
+data/
+data/*.csv
+data/*.json
+data/*.parquet
+
+# ML Model Artifacts (Trained weights & FAISS binary indices)
+models/
+models/*.pkl
+models/*.bin
+models/*.npy
+models/*.npz
+models/*.faiss
+
+# Environment Variables & Secrets
+.env
+.env.local
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Node.js (Frontend)
+node_modules/
+.next/
+out/
+build/
+
+# Frontend dist (generated, not needed in source repo)
+frontend/dist/
+
+# Python cache
+*.pyc
+*.pyo
