@@ -52,7 +52,7 @@ Where:
 - $w_{\text{CF}} = 0.60$: Collaborative filtering signal (learned user/item latent factors).
 - $w_{\text{CB}} = 0.25$: Content-based cosine similarity between user library centroid and game embedding (`sentence-transformers/all-MiniLM-L6-v2`).
 - $w_{\text{playtime}} = 0.10$: Confidence weight derived from user playtime:
-  $$\text{weight} = 0.6 \cdot \log(1 + \text{hours}) + 0.2 \cdot \text{ownership} + 0.2 \cdot \text{is\_recommended}$$
+  $$\text{weight} = 0.6 \cdot \log(1 + \text{hours}) + 0.2 \cdot \text{ownership} + 0.2 \cdot \text{is\_{}recommended}$$
 - $w_{\text{pop}} = 0.05$: Log-scaled review count and positive review ratio prior.
 
 ### Diversity Re-Ranking (MMR)
@@ -137,24 +137,74 @@ This application is designed to be hosted 100% free across:
    NEXT_PUBLIC_API_URL=https://your-backend.onrender.com
    ```
 
-### 5. Local Development
+### 5. Run Locally (Development)
+
+#### Prerequisites
+- Python 3.10+
+- Node.js 18+
+- The raw dataset files in `data/` (download from [Kaggle: Steam Games Dataset](https://www.kaggle.com/datasets/antonkozyriev/game-recommendations-on-steam))
+
+#### Step 1 — Clone the repo
 ```bash
-# 1. Clone repository
-git clone https://github.com/your-username/steam-game-recommender.git
-cd steam-game-recommender
+git clone https://github.com/Manav-Arora4/game-recommendation-system.git
+cd game-recommendation-system
+```
 
-# 2. Install Python dependencies
+#### Step 2 — Set up Python environment & install dependencies
+```bash
 python -m venv venv
-venv\Scripts\activate  # Windows
-pip install -r requirements.txt
 
-# 3. Train models locally
-python ml/train_hybrid.py
+# Windows
+venv\Scripts\activate
 
-# 4. Run local backend
-uvicorn backend.main:app --reload --port 8000
+# macOS / Linux
+source venv/bin/activate
 
-# 5. Run local tests
+pip install -r backend/requirements.txt
+pip install -r ml/requirements.txt
+```
+
+#### Step 3 — Configure environment variables
+Copy the example file and fill in your values:
+```bash
+cp .env.example .env
+```
+Minimum required values for local dev:
+```env
+JWT_SECRET_KEY=any-random-secret-string
+# Optional — without this the app falls back to the dataset matrix
+STEAM_API_KEY=your_steam_api_key
+```
+
+#### Step 4 — Train the ML models (one-time, ~10–20 min)
+```bash
+python ml/preprocessing.py   # Build feature matrices from data/
+python ml/train_hybrid.py    # Train LightFM + FAISS index
+```
+Trained artifacts are saved to `models/`.
+
+#### Step 5 — Start the backend
+```bash
+python -m uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
+```
+API docs available at: `http://localhost:8000/docs`
+
+#### Step 6 — Start the frontend
+```bash
+cd frontend
+npm install
+npm run dev
+```
+App available at: `http://localhost:5173`
+
+#### Step 7 — Log in & test recommendations
+1. Open `http://localhost:5173` in your browser.
+2. Click **Connect Steam Account** and enter your **Steam ID** (e.g. `76561198028113470`) or vanity URL username.
+3. Click **Sync Steam Library** on the Library tab.
+4. Navigate to **For You** to see live ML recommendations.
+
+#### Run tests
+```bash
 python -m pytest tests/ -v
 ```
 
