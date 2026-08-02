@@ -23,6 +23,7 @@ from backend.services.steam_service import (
     create_access_token,
     get_player_summary,
     verify_steam_openid,
+    resolve_steam_id,
 )
 from backend.config import get_settings
 
@@ -114,7 +115,14 @@ async def connect_steam_id(
     if not raw_id:
         raise HTTPException(status_code=400, detail="Steam ID cannot be empty.")
 
-    steam_id = "".join(filter(str.isdigit, raw_id)) or raw_id
+    # Resolve vanity URLs, profile URLs, or numeric IDs to a real 64-bit Steam ID
+    steam_id = await resolve_steam_id(raw_id)
+    if not steam_id:
+        raise HTTPException(
+            status_code=400,
+            detail="Could not resolve Steam ID. Try entering your numeric Steam ID (e.g. 76561198028113470) or vanity name (e.g. totembtw)."
+        )
+
     profile = await get_player_summary(steam_id) or {}
     username = profile.get("personaname") or f"Player {steam_id[-4:]}"
 

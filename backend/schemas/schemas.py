@@ -185,4 +185,7 @@ class SystemStats(BaseModel):
     model_version: str
     models_loaded: bool
     unique_tags: int
+    cf_weight: float = 0.50
+    cb_weight: float = 0.30
+    pop_weight: float = 0.20
     evaluation_metrics: Optional[Dict[str, float]] = None

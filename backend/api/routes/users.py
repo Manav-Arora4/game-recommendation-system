@@ -59,12 +59,12 @@ async def get_user_stats(
     ]
 
     # Enrich genres and tags from loaded recommender games_df if available
-    fav_genres = ["RPG", "Action", "Open World"]
+    fav_genres: list = []
     try:
         from backend.main import get_recommender
         recommender = get_recommender()
         gdf = recommender._games_df
-        found_tags = []
+        found_tags: list = []
         for e in library[:10]:
             row = gdf[gdf["app_id"] == e.app_id]
             if not row.empty:
@@ -113,14 +113,14 @@ async def get_library(
 
     enriched = []
     for e in library:
-        title = f"Game {e.app_id}"
+        title = e.game_name or f"Game {e.app_id}"
         pos_ratio = 85.0
         tags = []
         if gdf is not None:
             row = gdf[gdf["app_id"] == e.app_id]
             if not row.empty:
                 r = row.iloc[0]
-                title = str(r.get("title", title))
+                title = str(r.get("title") or e.game_name or title)
                 pos_ratio = float(r.get("positive_ratio", 85.0) or 85.0)
                 tags = r.get("tags", []) if isinstance(r.get("tags"), list) else []
 

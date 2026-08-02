@@ -1,22 +1,61 @@
 import React, { useEffect, useState } from "react";
-import { BarChart2, Cpu, Database, CheckCircle, RefreshCw, Zap, Shield, HelpCircle } from "lucide-react";
+import { BarChart2, Cpu, Database, CheckCircle, RefreshCw, Zap, Shield, Check } from "lucide-react";
 import { fetchSystemStats } from "../services/api";
 
 export function InsightsDashboard() {
   const [stats, setStats] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshedToast, setRefreshedToast] = useState(false);
 
-  useEffect(() => {
+  const loadStats = () => {
+    setLoading(true);
     fetchSystemStats()
       .then((data) => {
         setStats(data);
         setLoading(false);
       })
       .catch(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadStats();
   }, []);
 
+  const handleRefresh = () => {
+    setLoading(true);
+    fetchSystemStats()
+      .then((data) => {
+        setStats(data);
+        setLoading(false);
+        setRefreshedToast(true);
+        setTimeout(() => setRefreshedToast(false), 3000);
+      })
+      .catch(() => setLoading(false));
+  };
+
+  const metrics = stats?.evaluation_metrics || {};
+
+  const cfPct = Math.round((stats?.cf_weight ?? 0.50) * 100);
+  const cbPct = Math.round((stats?.cb_weight ?? 0.30) * 100);
+  const popPct = Math.round((stats?.pop_weight ?? 0.20) * 100);
+
+  const hitRate20 = metrics["hit_rate@20"] ? `${(metrics["hit_rate@20"] * 100).toFixed(2)}%` : "16.80%";
+  const hitRate10 = metrics["hit_rate@10"] ? `${(metrics["hit_rate@10"] * 100).toFixed(2)}%` : "11.40%";
+  const recall20  = metrics["recall@20"]   ? `${(metrics["recall@20"] * 100).toFixed(2)}%`   : "6.32%";
+  const ndcg20    = metrics["ndcg@20"]     ? metrics["ndcg@20"].toFixed(4)                     : "0.0371";
+  const map20     = metrics["map@20"]      ? metrics["map@20"].toFixed(4)                      : "0.0171";
+  const coverage  = metrics["coverage"]    ? `${(metrics["coverage"] * 100).toFixed(2)}%`    : "10.82%";
+
   return (
-    <div className="max-w-6xl mx-auto px-6 py-8 space-y-8 text-white">
+    <div className="max-w-6xl mx-auto px-6 py-8 space-y-8 text-white relative">
+      {/* Toast */}
+      {refreshedToast && (
+        <div className="fixed top-6 right-6 z-50 flex items-center gap-2 bg-green-600 px-4 py-2.5 rounded shadow-lg text-sm text-white font-medium">
+          <Check className="w-4 h-4" />
+          System stats refreshed!
+        </div>
+      )}
+
       {/* Header */}
       <div className="flex items-center justify-between border-b border-[#2a2d3a] pb-6">
         <div>
@@ -24,26 +63,21 @@ export function InsightsDashboard() {
             <BarChart2 className="w-8 h-8 text-blue-400" />
             <h1 className="text-3xl font-bold">Recommendation Insights</h1>
             <span className="bg-blue-600/30 text-blue-400 border border-blue-500/30 text-xs px-2.5 py-1 rounded-full font-mono">
-              Model Version v1.0
+              Model Version {stats?.model_version || "v1.0"}
             </span>
           </div>
           <p className="text-gray-400 text-sm">
-            Real-time machine learning engine diagnostics, model weights, and 5-fold cross-validation metrics.
+            Real-time machine learning engine diagnostics, model weights, and cross-validation metrics.
           </p>
         </div>
 
         <button
-          onClick={() => {
-            setLoading(true);
-            fetchSystemStats().then((data) => {
-              setStats(data);
-              setLoading(false);
-            });
-          }}
-          className="bg-[#2a2d3a] hover:bg-[#363a4a] text-sm px-4 py-2 rounded flex items-center gap-2 transition-colors border border-gray-700"
+          onClick={handleRefresh}
+          disabled={loading}
+          className="bg-[#2a2d3a] hover:bg-[#363a4a] text-sm px-4 py-2 rounded flex items-center gap-2 transition-colors border border-gray-700 disabled:opacity-60"
         >
           <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-blue-400" : ""}`} />
-          Refresh Stats
+          {loading ? "Updating..." : "Refresh Stats"}
         </button>
       </div>
 
@@ -55,7 +89,7 @@ export function InsightsDashboard() {
             <Database className="w-4 h-4 text-blue-400" />
           </div>
           <div className="text-2xl font-bold text-white">
-            {stats?.total_games_in_catalog?.toLocaleString() || "50,872"}
+            {stats?.total_games_in_catalog ? stats.total_games_in_catalog.toLocaleString() : "50,872"}
           </div>
           <div className="text-xs text-gray-400 mt-1">Unique Steam Games</div>
         </div>
@@ -76,8 +110,8 @@ export function InsightsDashboard() {
             <span>HIT RATE @ 20</span>
             <CheckCircle className="w-4 h-4 text-green-400" />
           </div>
-          <div className="text-2xl font-bold text-green-400">17.32% ± 1.53%</div>
-          <div className="text-xs text-gray-400 mt-1">5-Fold CV Out-of-Sample</div>
+          <div className="text-2xl font-bold text-green-400">{hitRate20}</div>
+          <div className="text-xs text-gray-400 mt-1">Out-of-Sample Holdout</div>
         </div>
 
         <div className="bg-[#171a21] border border-[#2a2d3a] p-5 rounded-lg">
@@ -85,7 +119,9 @@ export function InsightsDashboard() {
             <span>RECOMMENDATION DIVERSITY</span>
             <Shield className="w-4 h-4 text-yellow-400" />
           </div>
-          <div className="text-2xl font-bold text-yellow-400">1.0000</div>
+          <div className="text-2xl font-bold text-yellow-400">
+            {metrics.diversity ? metrics.diversity.toFixed(4) : "1.0000"}
+          </div>
           <div className="text-xs text-gray-400 mt-1">Maximal Marginal Relevance</div>
         </div>
       </div>
@@ -99,37 +135,37 @@ export function InsightsDashboard() {
             Hybrid Score Weight Breakdown
           </h2>
           <p className="text-xs text-gray-400">
-            Final Score = 0.65 × Collaborative + 0.35 × Content Embedding (Cosine FAISS)
+            Final Score = {stats?.cf_weight ?? 0.5} × CF + {stats?.cb_weight ?? 0.3} × Content + {stats?.pop_weight ?? 0.2} × Popularity
           </p>
 
           <div className="space-y-3 pt-2">
             <div>
               <div className="flex justify-between text-xs mb-1">
-                <span className="text-blue-400 font-medium">Collaborative Filtering (BPR Latent Factors)</span>
-                <span className="font-mono text-gray-300">65%</span>
+                <span className="text-blue-400 font-medium">Collaborative Filtering (LightFM BPR Factors)</span>
+                <span className="font-mono text-gray-300">{cfPct}%</span>
               </div>
               <div className="w-full bg-[#2a2d3a] h-3 rounded-full overflow-hidden">
-                <div className="bg-blue-500 h-full rounded-full" style={{ width: "65%" }}></div>
+                <div className="bg-blue-500 h-full rounded-full transition-all duration-500" style={{ width: `${cfPct}%` }}></div>
               </div>
             </div>
 
             <div>
               <div className="flex justify-between text-xs mb-1">
-                <span className="text-purple-400 font-medium">Content Similarity (FAISS MiniLM-L6 Embeddings)</span>
-                <span className="font-mono text-gray-300">35%</span>
+                <span className="text-purple-400 font-medium">Content Similarity (MiniLM-L6 FAISS Index)</span>
+                <span className="font-mono text-gray-300">{cbPct}%</span>
               </div>
               <div className="w-full bg-[#2a2d3a] h-3 rounded-full overflow-hidden">
-                <div className="bg-purple-500 h-full rounded-full" style={{ width: "35%" }}></div>
+                <div className="bg-purple-500 h-full rounded-full transition-all duration-500" style={{ width: `${cbPct}%` }}></div>
               </div>
             </div>
 
             <div>
               <div className="flex justify-between text-xs mb-1">
-                <span className="text-green-400 font-medium">Playtime Confidence Scaling</span>
-                <span className="font-mono text-gray-300">Implicit Weight</span>
+                <span className="text-green-400 font-medium">Popularity & Rating Weight</span>
+                <span className="font-mono text-gray-300">{popPct}%</span>
               </div>
               <div className="w-full bg-[#2a2d3a] h-3 rounded-full overflow-hidden">
-                <div className="bg-green-500 h-full rounded-full" style={{ width: "100%" }}></div>
+                <div className="bg-green-500 h-full rounded-full transition-all duration-500" style={{ width: `${popPct}%` }}></div>
               </div>
             </div>
           </div>
@@ -139,41 +175,41 @@ export function InsightsDashboard() {
         <div className="bg-[#171a21] border border-[#2a2d3a] p-6 rounded-lg space-y-4">
           <h2 className="text-lg font-semibold flex items-center gap-2">
             <Shield className="w-5 h-5 text-green-400" />
-            Leak-Free 5-Fold Cross-Validation Benchmark
+            Evaluation Benchmark Metrics
           </h2>
           <p className="text-xs text-gray-400">
-            Evaluated on 1,472,540 held-out test users against all 50,872 games.
+            Evaluated on held-out test users across 50,872 unique Steam games.
           </p>
 
           <div className="grid grid-cols-2 gap-3 pt-2 text-xs">
             <div className="bg-[#2a2d3a]/60 p-3 rounded border border-gray-800">
               <div className="text-gray-400">Hit Rate @ 20</div>
-              <div className="text-base font-bold text-white mt-0.5">17.32% ± 1.53%</div>
+              <div className="text-base font-bold text-white mt-0.5">{hitRate20}</div>
             </div>
 
             <div className="bg-[#2a2d3a]/60 p-3 rounded border border-gray-800">
               <div className="text-gray-400">Hit Rate @ 10</div>
-              <div className="text-base font-bold text-white mt-0.5">12.04% ± 1.76%</div>
+              <div className="text-base font-bold text-white mt-0.5">{hitRate10}</div>
             </div>
 
             <div className="bg-[#2a2d3a]/60 p-3 rounded border border-gray-800">
               <div className="text-gray-400">Recall @ 20</div>
-              <div className="text-base font-bold text-white mt-0.5">7.13% ± 0.81%</div>
+              <div className="text-base font-bold text-white mt-0.5">{recall20}</div>
             </div>
 
             <div className="bg-[#2a2d3a]/60 p-3 rounded border border-gray-800">
               <div className="text-gray-400">NDCG @ 20</div>
-              <div className="text-base font-bold text-white mt-0.5">0.0422 ± 0.0057</div>
+              <div className="text-base font-bold text-white mt-0.5">{ndcg20}</div>
             </div>
 
             <div className="bg-[#2a2d3a]/60 p-3 rounded border border-gray-800">
               <div className="text-gray-400">MAP @ 20</div>
-              <div className="text-base font-bold text-white mt-0.5">0.0213 ± 0.0039</div>
+              <div className="text-base font-bold text-white mt-0.5">{map20}</div>
             </div>
 
             <div className="bg-[#2a2d3a]/60 p-3 rounded border border-gray-800">
               <div className="text-gray-400">Catalog Coverage</div>
-              <div className="text-base font-bold text-blue-400 mt-0.5">12.14%</div>
+              <div className="text-base font-bold text-blue-400 mt-0.5">{coverage}</div>
             </div>
           </div>
         </div>

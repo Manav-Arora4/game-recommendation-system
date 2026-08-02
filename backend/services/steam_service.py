@@ -113,6 +113,60 @@ async def get_player_summary(steam_id: str) -> Optional[Dict[str, Any]]:
             return None
 
 
+async def resolve_steam_id(raw_input: str) -> Optional[str]:
+    """
+    Resolve any Steam identifier to a 64-bit numeric Steam ID.
+
+    Accepts:
+    - Numeric Steam ID:             "76561198028113470"
+    - Full profile URL (ID64):      "https://steamcommunity.com/profiles/76561198028113470"
+    - Full vanity URL:              "https://steamcommunity.com/id/totembtw/"
+    - Vanity username:              "totembtw"
+
+    Returns the numeric Steam ID string or None if resolution fails.
+    """
+    raw = raw_input.strip().rstrip("/")
+
+    # Extract from profile URL with numeric ID
+    numeric_match = re.search(r"steamcommunity\.com/profiles/(\d{17})", raw)
+    if numeric_match:
+        return numeric_match.group(1)
+
+    # Extract vanity name from URL like steamcommunity.com/id/totembtw
+    vanity_match = re.search(r"steamcommunity\.com/id/([^/]+)", raw)
+    vanity_name = vanity_match.group(1) if vanity_match else None
+
+    # If input is already a pure 17-digit numeric ID, return it directly
+    if re.fullmatch(r"\d{17}", raw):
+        return raw
+
+    # Treat remaining input as a vanity name if no URL was given
+    if vanity_name is None:
+        vanity_name = raw
+
+    # Resolve vanity name via Steam API
+    if not settings.STEAM_API_KEY:
+        log.warning("No STEAM_API_KEY — cannot resolve vanity URL.")
+        return None
+
+    url = f"{settings.STEAM_API_BASE}/ISteamUser/ResolveVanityURL/v1/"
+    params = {"key": settings.STEAM_API_KEY, "vanityurl": vanity_name}
+
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        try:
+            resp = await client.get(url, params=params)
+            resp.raise_for_status()
+            data = resp.json()
+            response = data.get("response", {})
+            if response.get("success") == 1:
+                return response["steamid"]
+            log.warning(f"ResolveVanityURL failed for '{vanity_name}': {response}")
+            return None
+        except Exception as e:
+            log.error(f"ResolveVanityURL request failed: {e}")
+            return None
+
+
 async def get_owned_games(steam_id: str) -> List[Dict[str, Any]]:
     """
     Fetch the user's owned games with playtime data.

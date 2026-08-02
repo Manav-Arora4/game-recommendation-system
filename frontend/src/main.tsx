@@ -35,7 +35,8 @@ class ErrorBoundary extends Component<Props, State> {
           <button
             onClick={() => {
               localStorage.clear();
-              window.location.reload();
+              sessionStorage.clear();
+              window.location.href = "/";
             }}
             style={{ backgroundColor: "#2563eb", color: "white", padding: "10px 20px", border: "none", borderRadius: "6px", cursor: "pointer", marginTop: "20px" }}
           >

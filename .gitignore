@@ -52,3 +52,6 @@ frontend/dist/
 # Python cache
 *.pyc
 *.pyo
+
+# Personal / local only
+TODO.md

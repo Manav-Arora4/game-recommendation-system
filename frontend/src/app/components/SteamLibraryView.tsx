@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Library, Clock, RefreshCw, Search, Trophy, Play, Star } from "lucide-react";
+import { Library, Clock, RefreshCw, Search, Trophy, Play, Star, CheckCircle, AlertCircle } from "lucide-react";
 import { fetchUserLibrary, fetchUserStats, syncLibrary } from "../services/api";
 import { SteamImage } from "./SteamImage";
 
@@ -9,6 +9,12 @@ export function SteamLibraryView() {
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(null);
+
+  const showToast = (type: "success" | "error", message: string) => {
+    setToast({ type, message });
+    setTimeout(() => setToast(null), 4000);
+  };
 
   const loadData = () => {
     setLoading(true);
@@ -34,9 +40,21 @@ export function SteamLibraryView() {
     syncLibrary()
       .then(() => {
         setSyncing(false);
-        loadData();
+        // Reload then show count
+        Promise.all([fetchUserLibrary(), fetchUserStats()])
+          .then(([libData, statsData]) => {
+            if (Array.isArray(libData)) {
+              setLibrary(libData);
+              showToast("success", `Library synced! ${libData.length} games loaded.`);
+            }
+            if (statsData) setStats(statsData);
+            setLoading(false);
+          });
       })
-      .catch(() => setSyncing(false));
+      .catch(() => {
+        setSyncing(false);
+        showToast("error", "Sync failed. Check that your Steam profile is public.");
+      });
   };
 
   const filteredGames = library.filter((g) =>
@@ -45,6 +63,18 @@ export function SteamLibraryView() {
 
   return (
     <div className="max-w-6xl mx-auto px-6 py-8 space-y-8 text-white">
+      {/* Toast notification */}
+      {toast && (
+        <div className={`fixed top-6 right-6 z-50 flex items-center gap-3 px-5 py-3 rounded-lg shadow-xl text-sm font-medium transition-all ${
+          toast.type === "success" ? "bg-green-600" : "bg-red-600"
+        }`}>
+          {toast.type === "success"
+            ? <CheckCircle className="w-4 h-4" />
+            : <AlertCircle className="w-4 h-4" />}
+          {toast.message}
+        </div>
+      )}
+
       {/* Header */}
       <div className="flex items-center justify-between border-b border-[#2a2d3a] pb-6">
         <div>
@@ -57,14 +87,19 @@ export function SteamLibraryView() {
           </p>
         </div>
 
-        <button
-          onClick={handleSync}
-          disabled={syncing}
-          className="bg-blue-600 hover:bg-blue-700 text-white font-medium px-5 py-2.5 rounded flex items-center gap-2 transition-colors text-sm"
-        >
-          <RefreshCw className={`w-4 h-4 ${syncing ? "animate-spin" : ""}`} />
-          {syncing ? "Syncing Steam..." : "Sync Steam Library"}
-        </button>
+        <div className="flex flex-col items-end gap-1">
+          <button
+            onClick={handleSync}
+            disabled={syncing}
+            className="bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-medium px-5 py-2.5 rounded flex items-center gap-2 transition-colors text-sm"
+          >
+            <RefreshCw className={`w-4 h-4 ${syncing ? "animate-spin" : ""}`} />
+            {syncing ? "Syncing Steam..." : "Sync Steam Library"}
+          </button>
+          <p className="text-[10px] text-gray-500">
+            We store your library & playtime to personalize recommendations.
+          </p>
+        </div>
       </div>
 
       {/* Library Summary Cards */}
@@ -122,38 +157,48 @@ export function SteamLibraryView() {
         />
       </div>
 
-      {/* Library Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {filteredGames.map((game) => (
-          <div
-            key={game.app_id}
-            className="bg-[#1a1d29] border border-[#2a2d3a] rounded overflow-hidden group hover:border-blue-500/40 transition-colors"
-          >
-            <div className="relative h-44 overflow-hidden">
-              <SteamImage
-                appId={game.app_id}
-                artworkType="header"
-                alt={game.title || "Game"}
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-              />
-            </div>
-            <div className="p-4 space-y-2">
-              <h3 className="font-semibold text-base truncate">{game.title || `Game ${game.app_id}`}</h3>
-              <div className="flex items-center justify-between text-xs text-gray-400">
-                <span className="flex items-center gap-1 text-blue-400">
-                  <Clock className="w-3.5 h-3.5" />
-                  {Math.round((game.playtime_forever || 0) / 60)} hrs played
-                </span>
-                {game.playtime_2weeks > 0 && (
-                  <span className="bg-green-600/30 text-green-400 px-2 py-0.5 rounded text-[10px]">
-                    Recent
+      {/* Library Grid or Empty State */}
+      {loading ? (
+        <div className="text-center py-20 text-gray-400">Loading library...</div>
+      ) : library.length === 0 ? (
+        <div className="text-center py-20 space-y-4">
+          <Library className="w-16 h-16 text-gray-600 mx-auto" />
+          <p className="text-gray-400 text-lg font-medium">No games synced yet</p>
+          <p className="text-gray-500 text-sm">Click "Sync Steam Library" above to import your games and playtime.</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          {filteredGames.map((game) => (
+            <div
+              key={game.app_id}
+              className="bg-[#1a1d29] border border-[#2a2d3a] rounded overflow-hidden group hover:border-blue-500/40 transition-colors"
+            >
+              <div className="relative h-44 overflow-hidden">
+                <SteamImage
+                  appId={game.app_id}
+                  artworkType="header"
+                  alt={game.title || "Game"}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                />
+              </div>
+              <div className="p-4 space-y-2">
+                <h3 className="font-semibold text-base truncate">{game.title || `Game ${game.app_id}`}</h3>
+                <div className="flex items-center justify-between text-xs text-gray-400">
+                  <span className="flex items-center gap-1 text-blue-400">
+                    <Clock className="w-3.5 h-3.5" />
+                    {Math.round((game.playtime_forever || 0) / 60)} hrs played
                   </span>
-                )}
+                  {game.playtime_2weeks_hours > 0 && (
+                    <span className="bg-green-600/30 text-green-400 px-2 py-0.5 rounded text-[10px]">
+                      Recent
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

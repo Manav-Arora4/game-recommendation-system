@@ -150,22 +150,24 @@ export function SearchCatalog() {
 
       {/* Results Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {results.map((game) => (
-          <GameCard
-            key={game.app_id}
-            artworkType="capsule"
-            game={{
-              id: game.app_id,
-              title: game.title,
-              image: game.artwork?.capsule || `https://cdn.cloudflare.steamstatic.com/steam/apps/${game.app_id}/capsule_616x353.jpg`,
-              rating: game.positive_ratio ? game.positive_ratio / 20 : 4.0,
-              tags: game.tags || [],
-              matchPercent: 85,
-              confidence: "High",
-              reasonRecommended: "Popular on Steam",
-            }}
-          />
-        ))}
+        {results.map((game) => {
+          const posRatio = game.positive_ratio ? Math.round(game.positive_ratio) : null;
+          return (
+            <GameCard
+              key={game.app_id}
+              artworkType="capsule"
+              game={{
+                id: game.app_id,
+                title: game.title,
+                image: game.artwork?.capsule || `https://cdn.cloudflare.steamstatic.com/steam/apps/${game.app_id}/capsule_616x353.jpg`,
+                rating: posRatio ? posRatio / 20 : 4.5,
+                tags: game.tags || [],
+                alreadyOwned: false,
+                reasonRecommended: posRatio ? `${posRatio}% Positive Reviews` : game.rating || "Popular on Steam",
+              }}
+            />
+          );
+        })}
       </div>
 
       {/* Pagination Controls */}

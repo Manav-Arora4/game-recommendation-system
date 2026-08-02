@@ -34,6 +34,7 @@ settings = get_settings()
 @router.post("", response_model=RecommendationResponse, summary="Get personalized recommendations")
 async def get_recommendations(
     n: int = 20,
+    offset: int = 0,
     force_refresh: bool = False,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
@@ -44,21 +45,18 @@ async def get_recommendations(
     Generate personalized game recommendations.
 
     - `n`: Number of recommendations (max 50).
+    - `offset`: Rank offset for pagination/refresh.
     - `force_refresh`: Bypass Redis cache and regenerate.
-
-    The hybrid model combines:
-    - **CF (50%)**: What similar users play
-    - **CB (30%)**: What's similar to your library content
-    - **Pop (20%)**: What's popular and well-reviewed
     """
     n = min(n, 50)
-    cache_key = rec_cache_key(current_user.steam_id)
+    offset = max(0, offset)
+    cache_key = f"{rec_cache_key(current_user.steam_id)}:off:{offset}"
 
     # Try cache first
     if not force_refresh:
         cached = await cache_get(cache_key, redis)
         if cached:
-            log.info(f"Cache HIT for user {current_user.steam_id}")
+            log.info(f"Cache HIT for user {current_user.steam_id} offset={offset}")
             return RecommendationResponse(**cached)
 
     # Build UserContext from DB library
@@ -128,7 +126,7 @@ async def get_recommendations(
     )
 
     # Run inference
-    results = recommender.recommend(context, n=n)
+    results = recommender.recommend(context, n=n, offset=offset)
 
     # Enrich with game metadata from the games_df that's already loaded
     game_lookup: dict = {}

@@ -77,6 +77,7 @@ async def sync_library(
         SteamLibraryEntry(
             user_id=current_user.id,
             app_id=g["appid"],
+            game_name=g.get("name"),
             playtime_forever=g.get("playtime_forever", 0),
             playtime_2weeks=g.get("playtime_2weeks"),
         )

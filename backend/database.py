@@ -37,9 +37,14 @@ class Base(DeclarativeBase):
 
 
 async def init_db():
-    """Create all database tables on startup."""
+    """Create all database tables on startup and add missing columns."""
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        try:
+            from sqlalchemy import text
+            await conn.execute(text("ALTER TABLE steam_library ADD COLUMN game_name VARCHAR(500);"))
+        except Exception:
+            pass  # Column already exists
 
 
 async def get_db():

@@ -63,8 +63,8 @@ export async function fetchUserLibrary() {
   return res.json();
 }
 
-export async function fetchRecommendations(n: number = 20, forceRefresh: boolean = false) {
-  const res = await fetch(`${API_BASE}/recommendations?n=${n}&force_refresh=${forceRefresh}`, {
+export async function fetchRecommendations(n: number = 20, forceRefresh: boolean = false, offset: number = 0) {
+  const res = await fetch(`${API_BASE}/recommendations?n=${n}&offset=${offset}&force_refresh=${forceRefresh}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

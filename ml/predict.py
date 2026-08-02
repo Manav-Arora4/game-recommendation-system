@@ -379,6 +379,7 @@ class HybridRecommender:
         self,
         user_context: UserContext,
         n: int = HYBRID.top_n,
+        offset: int = 0,
     ) -> List[RecommendationResult]:
         """
         Generate n personalized recommendations for a user.
@@ -451,7 +452,7 @@ class HybridRecommender:
 
         # If no candidates found at all (brand new user with no owned games)
         if not all_candidates:
-            return self._popularity_fallback(n, excluded)
+            return self._popularity_fallback(n, excluded, offset=offset)
 
         # ── Step 4: Hybrid ranking ────────────────────────────────────────────
         # Adjust weights if CF is unavailable (cold-start)
@@ -471,7 +472,7 @@ class HybridRecommender:
             candidate_app_ids=all_candidates,
             cf_scores=cf_scores,
             cb_scores=cb_scores,
-            top_n=n,
+            top_n=n + offset,
             apply_diversity=True,
             games_df=self._games_df,
         )
@@ -497,7 +498,7 @@ class HybridRecommender:
                         seed_rec_map[rec_id] = seed_id
 
         results = []
-        for item in ranked:
+        for item in ranked[offset : offset + n]:
             app_id = item["app_id"]
             seed_id = seed_rec_map.get(app_id) or (seed_game_ids[0] if seed_game_ids else None)
 
@@ -524,17 +525,18 @@ class HybridRecommender:
             ))
 
         elapsed_ms = (time.time() - t0) * 1000
-        log.info(f"recommend() completed in {elapsed_ms:.1f}ms for {len(results)} recs")
+        log.info(f"recommend() completed in {elapsed_ms:.1f}ms for {len(results)} recs (offset={offset})")
         return results
 
     def _popularity_fallback(
         self,
         n: int,
         excluded: Set[int],
+        offset: int = 0,
     ) -> List[RecommendationResult]:
         """
         Pure popularity-based fallback for users with no library data.
-        Returns the top-N games by popularity score.
+        Returns the top-N games by popularity score starting at offset.
         """
         log.info("No owned games — returning popularity fallback recommendations.")
         pop_ranker = self._popularity_ranker
@@ -546,7 +548,7 @@ class HybridRecommender:
             if gid not in excluded
         ]
         scored.sort(key=lambda x: x[1], reverse=True)
-        top = scored[:n]
+        top = scored[offset : offset + n]
 
         results = []
         for rank, (app_id, pop_score) in enumerate(top, start=1):
