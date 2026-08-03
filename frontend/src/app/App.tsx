@@ -365,37 +365,28 @@ export default function App() {
                   </p>
                 </div>
 
-                {/* Batch Pagination & Refresh Controls */}
+                {/* Batch Pagination Controls */}
                 <div className="flex items-center gap-2">
                   <button
                     disabled={recOffset <= 0 || recsLoading}
                     onClick={() => loadRecs(true, Math.max(0, recOffset - 20))}
-                    className="bg-[#2a2d3a] hover:bg-[#363a4a] disabled:opacity-40 text-white p-2 rounded transition-colors border border-gray-700"
+                    className="bg-[#2a2d3a] hover:bg-[#363a4a] disabled:opacity-40 text-white px-3 py-2 rounded transition-colors border border-gray-700 flex items-center gap-1 text-xs"
                     title="Previous Batch"
                   >
-                    <ChevronLeft className="w-5 h-5" />
+                    <ChevronLeft className="w-4 h-4" /> Previous Batch
                   </button>
 
-                  <span className="text-xs text-gray-300 font-mono bg-[#171a21] border border-[#2a2d3a] px-3 py-2 rounded">
+                  <span className="text-xs text-gray-300 font-mono bg-[#171a21] border border-[#2a2d3a] px-3.5 py-2 rounded">
                     Batch {Math.floor(recOffset / 20) + 1}
                   </span>
 
                   <button
                     disabled={recsLoading}
                     onClick={() => loadRecs(true, recOffset + 20)}
-                    className="bg-[#2a2d3a] hover:bg-[#363a4a] disabled:opacity-40 text-white p-2 rounded transition-colors border border-gray-700"
+                    className="bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white font-medium text-xs px-3.5 py-2 rounded transition-colors flex items-center gap-1 shadow-lg shadow-blue-900/30"
                     title="Next Batch"
                   >
-                    <ChevronRight className="w-5 h-5" />
-                  </button>
-
-                  <button
-                    onClick={() => loadRecs(true, recOffset + 20)}
-                    disabled={recsLoading}
-                    className="bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-medium text-sm px-4 py-2 rounded flex items-center gap-2 transition-colors shadow-lg shadow-blue-900/30"
-                  >
-                    <RefreshCw className={`w-4 h-4 ${recsLoading ? "animate-spin" : ""}`} />
-                    {recsLoading ? "Generating..." : "Refresh Picks"}
+                    Next Batch <ChevronRight className="w-4 h-4" />
                   </button>
                 </div>
               </div>
@@ -483,30 +474,6 @@ export default function App() {
                     ))}
                   </div>
                 </section>
-
-                {/* Discover Categories (Fully Functional Filter Navigation) */}
-                <section>
-                  <div className="flex items-center justify-between mb-4">
-                    <h2 className="text-2xl font-bold flex items-center gap-2">
-                      <Compass className="w-6 h-6 text-gray-400" /> Discover Categories
-                    </h2>
-                  </div>
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                    {discoverCategories.map((cat) => (
-                      <button
-                        key={cat.label}
-                        onClick={() => {
-                          setSelectedTag(cat.tag);
-                          setActiveNav("Discover");
-                        }}
-                        className="bg-[#1a1d29] hover:bg-[#2a2d3a] p-4 rounded-lg text-left transition-all border border-transparent hover:border-blue-500/40 hover:scale-[1.02] flex items-center gap-3 group"
-                      >
-                        <span className="text-2xl flex-shrink-0 group-hover:scale-110 transition-transform">{cat.icon}</span>
-                        <span className="text-sm text-gray-300 font-medium group-hover:text-white transition-colors">{cat.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                </section>
               </div>
             </>
           )}
@@ -514,7 +481,6 @@ export default function App() {
           {/* Footer */}
           <footer className="border-t border-[#2a2d3a] px-6 py-6 text-center text-xs text-gray-600 space-y-2">
             <div className="flex items-center justify-center gap-6 flex-wrap">
-              <span className="flex items-center gap-1.5"><Cpu className="w-3.5 h-3.5 text-blue-500" /> Powered by AI</span>
               <span>🎮 Steam Integration</span>
               <span className="flex items-center gap-1.5"><BarChart2 className="w-3.5 h-3.5 text-purple-400" /> Hybrid Recommendation Engine</span>
               <button
