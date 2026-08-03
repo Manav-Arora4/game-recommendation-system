@@ -1,6 +1,6 @@
 import {
   Search, User, Bell, Menu, Library, Cpu, Sparkles,
-  Home, Compass, BarChart2, ChevronRight, AlertCircle, RefreshCw, Star,
+  Home, Compass, BarChart2, ChevronRight, AlertCircle, RefreshCw, Star, ShieldCheck,
 } from "lucide-react";
 import { FeaturedCarousel } from "./components/FeaturedCarousel";
 import { GameCard, Game } from "./components/GameCard";
@@ -9,6 +9,7 @@ import { SimplifiedFeatured } from "./components/SimplifiedFeatured";
 import { InsightsDashboard } from "./components/InsightsDashboard";
 import { SearchCatalog } from "./components/SearchCatalog";
 import { SteamLibraryView } from "./components/SteamLibraryView";
+import { PrivacyPolicyModal } from "./components/PrivacyPolicyModal";
 import { useState, useEffect } from "react";
 import { fetchRecommendations, fetchUserProfile, syncLibrary, searchGames } from "./services/api";
 
@@ -37,6 +38,12 @@ export default function App() {
   const [loginError, setLoginError] = useState<string | null>(null);
   const [recOffset, setRecOffset] = useState(0);
 
+  // Privacy Policy Acceptance State
+  const [isPrivacyAccepted, setIsPrivacyAccepted] = useState<boolean>(() => {
+    return localStorage.getItem("privacy_policy_accepted_v1") === "true";
+  });
+  const [showPrivacyModal, setShowPrivacyModal] = useState(false);
+
   const formatRecs = (data: any): Game[] => {
     if (!data?.recommendations?.length) return [];
     return data.recommendations.map((r: any) => ({
@@ -59,7 +66,6 @@ export default function App() {
     fetchRecommendations(20, forceRefresh, newOffset)
       .then((data) => {
         const formatted = formatRecs(data);
-        // If offset exceeded pool size and returned empty, loop back to start
         if (formatted.length === 0 && newOffset > 0) {
           setRecOffset(0);
           return fetchRecommendations(20, forceRefresh, 0).then((d) => setLiveRecs(formatRecs(d)));
@@ -97,7 +103,6 @@ export default function App() {
         setLoginError(null);
       })
       .catch(() => {
-        // Unauthenticated or login back button pressed
         setUserProfile(null);
         localStorage.removeItem("steam_jwt_token");
         setIsFirstTimeUser(true);
@@ -118,7 +123,6 @@ export default function App() {
   };
 
   useEffect(() => {
-    // Check if token exists in URL hash/query
     const params = new URLSearchParams(window.location.search);
     const hashParams = new URLSearchParams(window.location.hash.replace("#", "?"));
     const token = params.get("token") || hashParams.get("token");
@@ -147,7 +151,28 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-screen bg-[#0e1015] text-white">
+    <div className="min-h-screen bg-[#0e1015] text-white relative">
+      {/* Mandatory Privacy Policy Modal on site entry */}
+      {!isPrivacyAccepted && (
+        <PrivacyPolicyModal
+          isOpen={true}
+          onAccept={() => {
+            localStorage.setItem("privacy_policy_accepted_v1", "true");
+            setIsPrivacyAccepted(true);
+          }}
+        />
+      )}
+
+      {/* Read-Only Privacy Policy Modal when clicked from footer */}
+      {showPrivacyModal && (
+        <PrivacyPolicyModal
+          isOpen={true}
+          isReadOnly={true}
+          onAccept={() => setShowPrivacyModal(false)}
+          onClose={() => setShowPrivacyModal(false)}
+        />
+      )}
+
       {/* Top Navigation */}
       <nav className="bg-[#171a21] border-b border-[#2a2d3a] sticky top-0 z-50">
         <div className="flex items-center justify-between px-6 py-3">
@@ -155,8 +180,8 @@ export default function App() {
             <div className="flex items-center gap-2 cursor-pointer" onClick={() => setActiveNav("Home")}>
               <Cpu className="w-8 h-8 text-blue-400" />
               <div>
-                <span className="text-xl tracking-tight font-bold">GameSense</span>
-                <span className="text-xl text-blue-400 tracking-tight font-bold"> AI</span>
+                <span className="text-xl tracking-tight font-bold">Recommendation</span>
+                <span className="text-xl text-blue-400 tracking-tight font-bold"> btw</span>
               </div>
             </div>
 
@@ -363,7 +388,7 @@ export default function App() {
 
           ) : (
 
-            /* ── Clean Home Tab (No duplicated Recommended section) ── */
+            /* ── Clean Home Tab ── */
             <>
               <FeaturedCarousel games={liveRecs} />
 
@@ -434,14 +459,19 @@ export default function App() {
           )}
 
           {/* Footer */}
-          <footer className="border-t border-[#2a2d3a] px-6 py-6 text-center text-xs text-gray-600 space-y-1">
+          <footer className="border-t border-[#2a2d3a] px-6 py-6 text-center text-xs text-gray-600 space-y-2">
             <div className="flex items-center justify-center gap-6 flex-wrap">
               <span className="flex items-center gap-1.5"><Cpu className="w-3.5 h-3.5 text-blue-500" /> Powered by AI</span>
               <span>🎮 Steam Integration</span>
               <span className="flex items-center gap-1.5"><BarChart2 className="w-3.5 h-3.5 text-purple-400" /> Hybrid Recommendation Engine</span>
-              <span>Personalized using your Steam Library</span>
+              <button
+                onClick={() => setShowPrivacyModal(true)}
+                className="flex items-center gap-1 text-gray-400 hover:text-blue-400 transition-colors underline"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-blue-400" /> Privacy Policy
+              </button>
             </div>
-            <div className="text-gray-700">GameSense AI · Not affiliated with Valve Corporation</div>
+            <div className="text-gray-700">Recommendation btw · Not affiliated with Valve Corporation</div>
           </footer>
         </div>
       )}

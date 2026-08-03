@@ -69,7 +69,7 @@ export function OnboardingPanel({ onComplete }: OnboardingPanelProps) {
         <div className="inline-flex items-center justify-center w-20 h-20 bg-blue-600/20 rounded-full border border-blue-500/30 mb-6">
           <Cpu className="w-10 h-10 text-blue-400" />
         </div>
-        <h1 className="text-4xl mb-3">Welcome to GameSense AI</h1>
+        <h1 className="text-4xl mb-3">Welcome to Recommendation btw</h1>
         <p className="text-gray-400 text-lg mb-8 max-w-md mx-auto">
           Connect your Steam account to receive personalized game recommendations powered by AI.
         </p>

@@ -1,15 +1,22 @@
 import React, { useEffect, useState } from "react";
-import { Library, Clock, RefreshCw, Search, Trophy, Play, Star, CheckCircle, AlertCircle } from "lucide-react";
-import { fetchUserLibrary, fetchUserStats, syncLibrary } from "../services/api";
+import { Library, Clock, RefreshCw, Search, Trophy, Play, Star, CheckCircle, AlertCircle, Share2, ChevronLeft, ChevronRight } from "lucide-react";
+import { fetchUserLibrary, fetchUserStats, syncLibrary, fetchUserProfile } from "../services/api";
 import { SteamImage } from "./SteamImage";
+import { ShareTasteProfileModal } from "./ShareTasteProfileModal";
 
 export function SteamLibraryView() {
   const [library, setLibrary] = useState<any[]>([]);
   const [stats, setStats] = useState<any>(null);
+  const [userProfile, setUserProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const [showShareModal, setShowShareModal] = useState(false);
+
+  // Pagination state
+  const [page, setPage] = useState(1);
+  const pageSize = 24;
 
   const showToast = (type: "success" | "error", message: string) => {
     setToast({ type, message });
@@ -18,10 +25,11 @@ export function SteamLibraryView() {
 
   const loadData = () => {
     setLoading(true);
-    Promise.all([fetchUserLibrary(), fetchUserStats()])
-      .then(([libData, statsData]) => {
+    Promise.all([fetchUserLibrary(), fetchUserStats(), fetchUserProfile().catch(() => null)])
+      .then(([libData, statsData, profileData]) => {
         if (Array.isArray(libData)) setLibrary(libData);
         if (statsData) setStats(statsData);
+        if (profileData) setUserProfile(profileData);
         setLoading(false);
       })
       .catch(() => {
@@ -40,7 +48,6 @@ export function SteamLibraryView() {
     syncLibrary()
       .then(() => {
         setSyncing(false);
-        // Reload then show count
         Promise.all([fetchUserLibrary(), fetchUserStats()])
           .then(([libData, statsData]) => {
             if (Array.isArray(libData)) {
@@ -61,8 +68,25 @@ export function SteamLibraryView() {
     (g.title || "").toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  const totalPages = Math.max(1, Math.ceil(filteredGames.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const paginatedGames = filteredGames.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+
+  useEffect(() => {
+    setPage(1);
+  }, [searchQuery]);
+
   return (
-    <div className="max-w-6xl mx-auto px-6 py-8 space-y-8 text-white">
+    <div className="max-w-6xl mx-auto px-6 py-8 space-y-8 text-white relative">
+      {/* Share Taste Profile Modal */}
+      <ShareTasteProfileModal
+        isOpen={showShareModal}
+        onClose={() => setShowShareModal(false)}
+        userProfile={userProfile}
+        stats={stats}
+        topGames={library}
+      />
+
       {/* Toast notification */}
       {toast && (
         <div className={`fixed top-6 right-6 z-50 flex items-center gap-3 px-5 py-3 rounded-lg shadow-xl text-sm font-medium transition-all ${
@@ -76,7 +100,7 @@ export function SteamLibraryView() {
       )}
 
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-[#2a2d3a] pb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-[#2a2d3a] pb-6 gap-4">
         <div>
           <h1 className="text-3xl font-bold flex items-center gap-3">
             <Library className="w-8 h-8 text-blue-400" />
@@ -87,18 +111,23 @@ export function SteamLibraryView() {
           </p>
         </div>
 
-        <div className="flex flex-col items-end gap-1">
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => setShowShareModal(true)}
+            className="bg-[#2a2d3a] hover:bg-[#363a4a] text-white font-medium px-4 py-2.5 rounded flex items-center gap-2 transition-colors text-sm border border-gray-700"
+          >
+            <Share2 className="w-4 h-4 text-purple-400" />
+            Share Profile
+          </button>
+
           <button
             onClick={handleSync}
             disabled={syncing}
-            className="bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-medium px-5 py-2.5 rounded flex items-center gap-2 transition-colors text-sm"
+            className="bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-medium px-5 py-2.5 rounded flex items-center gap-2 transition-colors text-sm shadow-lg shadow-blue-900/30"
           >
             <RefreshCw className={`w-4 h-4 ${syncing ? "animate-spin" : ""}`} />
-            {syncing ? "Syncing Steam..." : "Sync Steam Library"}
+            {syncing ? "Syncing..." : "Sync Library"}
           </button>
-          <p className="text-[10px] text-gray-500">
-            We store your library & playtime to personalize recommendations.
-          </p>
         </div>
       </div>
 
@@ -152,7 +181,7 @@ export function SteamLibraryView() {
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Filter your Steam library..."
+          placeholder="Filter your Steam library by game title..."
           className="bg-[#171a21] border border-[#2a2d3a] text-white rounded pl-10 pr-4 py-2.5 w-full focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
         />
       </div>
@@ -164,39 +193,67 @@ export function SteamLibraryView() {
         <div className="text-center py-20 space-y-4">
           <Library className="w-16 h-16 text-gray-600 mx-auto" />
           <p className="text-gray-400 text-lg font-medium">No games synced yet</p>
-          <p className="text-gray-500 text-sm">Click "Sync Steam Library" above to import your games and playtime.</p>
+          <p className="text-gray-500 text-sm">Click "Sync Library" above to import your games and playtime.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          {filteredGames.map((game) => (
-            <div
-              key={game.app_id}
-              className="bg-[#1a1d29] border border-[#2a2d3a] rounded overflow-hidden group hover:border-blue-500/40 transition-colors"
-            >
-              <div className="relative h-44 overflow-hidden">
-                <SteamImage
-                  appId={game.app_id}
-                  artworkType="header"
-                  alt={game.title || "Game"}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                />
-              </div>
-              <div className="p-4 space-y-2">
-                <h3 className="font-semibold text-base truncate">{game.title || `Game ${game.app_id}`}</h3>
-                <div className="flex items-center justify-between text-xs text-gray-400">
-                  <span className="flex items-center gap-1 text-blue-400">
-                    <Clock className="w-3.5 h-3.5" />
-                    {Math.round((game.playtime_forever || 0) / 60)} hrs played
-                  </span>
-                  {game.playtime_2weeks_hours > 0 && (
-                    <span className="bg-green-600/30 text-green-400 px-2 py-0.5 rounded text-[10px]">
-                      Recent
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            {paginatedGames.map((game) => (
+              <div
+                key={game.app_id}
+                className="bg-[#1a1d29] border border-[#2a2d3a] rounded overflow-hidden group hover:border-blue-500/40 transition-colors"
+              >
+                <div className="relative h-44 overflow-hidden">
+                  <SteamImage
+                    appId={game.app_id}
+                    artworkType="header"
+                    alt={game.title || "Game"}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                  />
+                </div>
+                <div className="p-4 space-y-2">
+                  <h3 className="font-semibold text-base truncate">{game.title || `Game ${game.app_id}`}</h3>
+                  <div className="flex items-center justify-between text-xs text-gray-400">
+                    <span className="flex items-center gap-1 text-blue-400">
+                      <Clock className="w-3.5 h-3.5" />
+                      {Math.round((game.playtime_forever || 0) / 60)} hrs played
                     </span>
-                  )}
+                    {game.playtime_2weeks_hours > 0 && (
+                      <span className="bg-green-600/30 text-green-400 px-2 py-0.5 rounded text-[10px]">
+                        Recent
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
+            ))}
+          </div>
+
+          {/* Library Pagination Controls */}
+          <div className="flex items-center justify-between border-t border-[#2a2d3a] pt-6">
+            <div className="text-sm text-gray-400">
+              Showing page <span className="text-white font-semibold">{currentPage}</span> of{" "}
+              <span className="text-white font-semibold">{totalPages}</span> ({filteredGames.length} games total)
             </div>
-          ))}
+
+            <div className="flex items-center gap-2">
+              <button
+                disabled={currentPage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="bg-[#2a2d3a] hover:bg-[#363a4a] disabled:opacity-40 disabled:hover:bg-[#2a2d3a] text-sm px-4 py-2 rounded transition-colors flex items-center gap-1"
+              >
+                <ChevronLeft className="w-4 h-4" /> Previous
+              </button>
+
+              <button
+                disabled={currentPage >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:hover:bg-blue-600 text-sm px-4 py-2 rounded transition-colors flex items-center gap-1"
+              >
+                Next <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

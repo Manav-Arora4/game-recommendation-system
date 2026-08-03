@@ -85,14 +85,9 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     app = FastAPI(
-        title="Steam Game Recommender API",
+        title="Recommendation btw API",
         description="""
-Hybrid ML-powered game recommendation system.
-
-**Authentication**: Steam OpenID — login via `/auth/steam/login`.
-
-**Recommendation Engine**: Combines Collaborative Filtering (50%),
-Content-Based Embeddings (30%), and Popularity (20%).
+Recommendation btw — AI-powered Steam game recommendation platform.
         """,
         version="1.0.0",
         docs_url="/docs",

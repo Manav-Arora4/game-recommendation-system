@@ -1,5 +1,7 @@
-import { Star, Bookmark, EyeOff, Info, CheckCircle } from "lucide-react";
+import { useState } from "react";
+import { Star, Bookmark, EyeOff, Info, CheckCircle, Check } from "lucide-react";
 import { SteamImage } from "./SteamImage";
+import { submitFeedback } from "../services/api";
 
 export interface Game {
   id: number;
@@ -19,6 +21,7 @@ interface GameCardProps {
   game: Game;
   size?: "small" | "medium";
   artworkType?: "header" | "capsule" | "library" | "hero";
+  onHide?: (appId: number) => void;
 }
 
 const confidenceColor = {
@@ -27,9 +30,40 @@ const confidenceColor = {
   Low: "text-gray-400",
 };
 
-export function GameCard({ game, size = "medium", artworkType = "header" }: GameCardProps) {
+export function GameCard({ game, size = "medium", artworkType = "header", onHide }: GameCardProps) {
+  const [isSaved, setIsSaved] = useState(false);
+  const [isHidden, setIsHidden] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleSave = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      await submitFeedback(game.id, "play_later");
+      setIsSaved(true);
+    } catch (_) {
+      setIsSaved(true);
+    }
+    setSubmitting(false);
+  };
+
+  const handleNotInterested = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      await submitFeedback(game.id, "not_interested");
+    } catch (_) {}
+    setIsHidden(true);
+    if (onHide) onHide(game.id);
+    setSubmitting(false);
+  };
+
+  if (isHidden) return null;
+
   return (
-    <div className="bg-[#1a1d29] rounded overflow-hidden group cursor-pointer transition-transform hover:scale-[1.02] hover:shadow-lg hover:shadow-blue-900/20">
+    <div className="bg-[#1a1d29] rounded overflow-hidden group cursor-pointer transition-all duration-300 hover:scale-[1.02] hover:shadow-lg hover:shadow-blue-900/20">
       <div className={`relative overflow-hidden ${size === "small" ? "h-32" : "h-48"}`}>
         <SteamImage
           appId={game.id}
@@ -51,7 +85,7 @@ export function GameCard({ game, size = "medium", artworkType = "header" }: Game
         )}
       </div>
       <div className="p-3">
-        <h3 className={`mb-2 ${size === "small" ? "text-sm" : "text-base"} truncate`}>
+        <h3 className={`mb-2 ${size === "small" ? "text-sm" : "text-base"} truncate font-medium`}>
           {game.title}
         </h3>
         {game.tags && (
@@ -81,14 +115,27 @@ export function GameCard({ game, size = "medium", artworkType = "header" }: Game
         )}
       </div>
       <div className="opacity-0 group-hover:opacity-100 transition-opacity p-3 pt-0 flex gap-2">
-        <button className="flex-1 bg-blue-600 hover:bg-blue-700 py-2 rounded flex items-center justify-center gap-1 transition-colors text-sm">
+        <button
+          onClick={() => window.open(`https://store.steampowered.com/app/${game.id}`, "_blank")}
+          className="flex-1 bg-blue-600 hover:bg-blue-700 py-2 rounded flex items-center justify-center gap-1 transition-colors text-sm font-medium"
+        >
           <Info className="w-4 h-4" />
-          View Details
+          View on Steam
         </button>
-        <button className="p-2 bg-[#2a2d3a] hover:bg-[#363a4a] rounded transition-colors" title="Save for later">
-          <Bookmark className="w-4 h-4" />
+        <button
+          onClick={handleSave}
+          className={`p-2 rounded transition-colors ${
+            isSaved ? "bg-green-600 text-white" : "bg-[#2a2d3a] hover:bg-[#363a4a] text-gray-300"
+          }`}
+          title={isSaved ? "Saved to your list" : "Save for later"}
+        >
+          {isSaved ? <Check className="w-4 h-4 text-white" /> : <Bookmark className="w-4 h-4" />}
         </button>
-        <button className="p-2 bg-[#2a2d3a] hover:bg-[#363a4a] rounded transition-colors" title="Not interested">
+        <button
+          onClick={handleNotInterested}
+          className="p-2 bg-[#2a2d3a] hover:bg-red-900/50 hover:text-red-300 text-gray-400 rounded transition-colors"
+          title="Not interested (Hide game)"
+        >
           <EyeOff className="w-4 h-4" />
         </button>
       </div>
