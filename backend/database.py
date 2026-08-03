@@ -1,7 +1,7 @@
 """
 Database Setup
 ===============
-Async SQLAlchemy engine with automatic SQLite fallback and auto-creation of tables.
+Async SQLAlchemy engine supporting PostgreSQL (Neon/Render) and SQLite fallback.
 """
 
 import os
@@ -12,12 +12,13 @@ from backend.config import get_settings
 
 settings = get_settings()
 
-db_url = settings.DATABASE_URL
+db_url = settings.DATABASE_URL or "sqlite+aiosqlite:///./steam_recommender.db"
 
-# Fallback to SQLite if PostgreSQL fails or isn't running locally
-if "postgresql" in db_url:
-    # Use SQLite for local development reliability
-    db_url = "sqlite+aiosqlite:///./steam_recommender.db"
+# Format PostgreSQL connection string for asyncpg driver
+if db_url.startswith("postgresql://"):
+    db_url = db_url.replace("postgresql://", "postgresql+asyncpg://", 1)
+elif db_url.startswith("postgres://"):
+    db_url = db_url.replace("postgres://", "postgresql+asyncpg://", 1)
 
 engine = create_async_engine(
     db_url,
