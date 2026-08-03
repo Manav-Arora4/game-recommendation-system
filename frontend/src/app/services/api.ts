@@ -1,9 +1,9 @@
 /**
- * API Service Client — GameSense AI
+ * API Service Client — Recommendation btw
  * Connects the frontend to the FastAPI Backend.
  */
 
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000";
+const API_BASE = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
 
 function getAuthHeader(): Record<string, string> {
   const token = localStorage.getItem("steam_jwt_token");
@@ -12,7 +12,7 @@ function getAuthHeader(): Record<string, string> {
 
 export interface RecommendationGame {
   app_id: number;
-  title: str;
+  title: string;
   rating?: string;
   positive_ratio?: number;
   price_final?: number;
@@ -32,13 +32,25 @@ export async function getSteamLoginUrl(): Promise<string> {
 }
 
 export async function connectSteamId(steamId: string) {
-  const res = await fetch(`${API_BASE}/auth/steam/connect_id`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ steam_id: steamId }),
-  });
-  if (!res.ok) throw new Error("Failed to connect Steam ID");
-  return res.json();
+  try {
+    const res = await fetch(`${API_BASE}/auth/steam/connect_id`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ steam_id: steamId }),
+    });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.detail || `Server error (${res.status})`);
+    }
+    return res.json();
+  } catch (err: any) {
+    if (err.name === "TypeError" || err.message === "Failed to fetch") {
+      throw new Error(
+        `Cannot connect to backend (${API_BASE}). If Render backend is spinning up from sleep, please wait 15-20 seconds and click Connect again!`
+      );
+    }
+    throw err;
+  }
 }
 
 export async function fetchUserProfile() {
