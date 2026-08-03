@@ -1,0 +1,68 @@
+{
+  "1. Popularity Baseline": {
+    "HitRate@10": 0.004,
+    "HitRate@20": 0.01,
+    "Recall@20": 0.0029,
+    "Precision@5": 0.0,
+    "MAP@20": 0.0002,
+    "NDCG@20": 0.0011,
+    "Coverage": 0.0004,
+    "Novelty": 0.1787,
+    "Diversity": 1.0
+  },
+  "2. Content-Based": {
+    "HitRate@10": 0.084,
+    "HitRate@20": 0.114,
+    "Recall@20": 0.0362,
+    "Precision@5": 0.0104,
+    "MAP@20": 0.0096,
+    "NDCG@20": 0.022,
+    "Coverage": 0.0475,
+    "Novelty": 0.2581,
+    "Diversity": 1.0
+  },
+  "3. Collaborative Filtering (Baseline)": {
+    "HitRate@10": 0.116,
+    "HitRate@20": 0.166,
+    "Recall@20": 0.0547,
+    "Precision@5": 0.0156,
+    "MAP@20": 0.0172,
+    "NDCG@20": 0.0362,
+    "Coverage": 0.0848,
+    "Novelty": 0.2809,
+    "Diversity": 1.0
+  },
+  "4. Collaborative + Content": {
+    "HitRate@10": 0.114,
+    "HitRate@20": 0.178,
+    "Recall@20": 0.063,
+    "Precision@5": 0.0164,
+    "MAP@20": 0.0194,
+    "NDCG@20": 0.0404,
+    "Coverage": 0.0843,
+    "Novelty": 0.2719,
+    "Diversity": 1.0
+  },
+  "5. Collaborative + Content + Playtime": {
+    "HitRate@10": 0.114,
+    "HitRate@20": 0.178,
+    "Recall@20": 0.063,
+    "Precision@5": 0.0164,
+    "MAP@20": 0.0194,
+    "NDCG@20": 0.0404,
+    "Coverage": 0.0843,
+    "Novelty": 0.2719,
+    "Diversity": 1.0
+  },
+  "6. Final Hybrid Model": {
+    "HitRate@10": 0.12,
+    "HitRate@20": 0.172,
+    "Recall@20": 0.0594,
+    "Precision@5": 0.0164,
+    "MAP@20": 0.0192,
+    "NDCG@20": 0.0394,
+    "Coverage": 0.0828,
+    "Novelty": 0.2604,
+    "Diversity": 1.0
+  }
+}

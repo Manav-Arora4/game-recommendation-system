@@ -126,10 +126,12 @@ async def resolve_steam_id(raw_input: str) -> Optional[str]:
     Returns the numeric Steam ID string or None if resolution fails.
     """
     raw = raw_input.strip().rstrip("/")
+    log.info(f"resolve_steam_id called with: '{raw}'")
 
     # Extract from profile URL with numeric ID
     numeric_match = re.search(r"steamcommunity\.com/profiles/(\d{17})", raw)
     if numeric_match:
+        log.info(f"Matched numeric profile URL: {numeric_match.group(1)}")
         return numeric_match.group(1)
 
     # Extract vanity name from URL like steamcommunity.com/id/totembtw
@@ -138,11 +140,14 @@ async def resolve_steam_id(raw_input: str) -> Optional[str]:
 
     # If input is already a pure 17-digit numeric ID, return it directly
     if re.fullmatch(r"\d{17}", raw):
+        log.info(f"Input is a raw 17-digit Steam ID: {raw}")
         return raw
 
     # Treat remaining input as a vanity name if no URL was given
     if vanity_name is None:
         vanity_name = raw
+
+    log.info(f"Resolving vanity name: '{vanity_name}'")
 
     # Resolve vanity name via Steam API
     if not settings.STEAM_API_KEY:
@@ -155,10 +160,12 @@ async def resolve_steam_id(raw_input: str) -> Optional[str]:
     async with httpx.AsyncClient(timeout=10.0) as client:
         try:
             resp = await client.get(url, params=params)
+            log.info(f"ResolveVanityURL response status: {resp.status_code}")
             resp.raise_for_status()
             data = resp.json()
             response = data.get("response", {})
             if response.get("success") == 1:
+                log.info(f"Resolved vanity '{vanity_name}' to Steam ID: {response['steamid']}")
                 return response["steamid"]
             log.warning(f"ResolveVanityURL failed for '{vanity_name}': {response}")
             return None

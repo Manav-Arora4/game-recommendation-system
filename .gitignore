@@ -11,20 +11,15 @@ venv/
 env/
 ENV/
 
-# Large Datasets (Never commit data CSVs/JSONs)
+# Large Datasets (Never commit raw data CSVs/JSONs)
 data/
 data/*.csv
 data/*.json
 data/*.parquet
 
-# ML Model Artifacts (Trained weights & FAISS binary indices)
-/models/
-!/models/games_catalog.parquet
-/models/*.pkl
-/models/*.bin
-/models/*.npy
-/models/*.npz
-/models/*.faiss
+# Large raw training matrices (offline only, >100MB)
+models/preprocessed/interaction_matrix.npz
+models/preprocessed/user_id_map.pkl
 
 # Environment Variables & Secrets
 .env

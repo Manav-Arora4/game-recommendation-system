@@ -336,14 +336,21 @@ class HybridRecommender:
             self._lightfm_model, self._item_features = load_collaborative_model()
 
             # 2. ID maps
-            with open(USER_ID_MAP_PATH, "rb") as f:
-                self._user_id_map = pickle.load(f)
+            if USER_ID_MAP_PATH.exists():
+                with open(USER_ID_MAP_PATH, "rb") as f:
+                    self._user_id_map = pickle.load(f)
+            else:
+                self._user_id_map = {}
+
             with open(GAME_ID_MAP_PATH, "rb") as f:
                 self._game_id_map = pickle.load(f)
             self._idx_to_game_id = {v: k for k, v in self._game_id_map.items()}
 
             # 3. Interaction matrix (for cold-start detection)
-            self._interaction_matrix = sparse.load_npz(str(INTERACTION_MATRIX_PATH))
+            if INTERACTION_MATRIX_PATH.exists():
+                self._interaction_matrix = sparse.load_npz(str(INTERACTION_MATRIX_PATH))
+            else:
+                self._interaction_matrix = None
 
             # 4. Content-based artifacts
             (

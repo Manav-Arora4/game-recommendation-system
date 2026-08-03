@@ -52,6 +52,8 @@ class Base(DeclarativeBase):
 
 async def init_db():
     """Create all database tables on startup and add missing columns."""
+    import backend.models.models  # Ensures all SQLAlchemy models are registered with Base.metadata
+
     async with engine.begin() as conn:
         try:
             from sqlalchemy import text
