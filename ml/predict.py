@@ -330,50 +330,119 @@ class HybridRecommender:
         """
         t0 = time.time()
         log.info("Loading HybridRecommender artifacts ...")
+        try:
+            # 1. Collaborative filtering
+            from ml.collaborative import load_collaborative_model
+            self._lightfm_model, self._item_features = load_collaborative_model()
 
-        # 1. Collaborative filtering
-        from ml.collaborative import load_collaborative_model
-        self._lightfm_model, self._item_features = load_collaborative_model()
+            # 2. ID maps
+            with open(USER_ID_MAP_PATH, "rb") as f:
+                self._user_id_map = pickle.load(f)
+            with open(GAME_ID_MAP_PATH, "rb") as f:
+                self._game_id_map = pickle.load(f)
+            self._idx_to_game_id = {v: k for k, v in self._game_id_map.items()}
 
-        # 2. ID maps
-        with open(USER_ID_MAP_PATH, "rb") as f:
-            self._user_id_map = pickle.load(f)
-        with open(GAME_ID_MAP_PATH, "rb") as f:
-            self._game_id_map = pickle.load(f)
-        self._idx_to_game_id = {v: k for k, v in self._game_id_map.items()}
+            # 3. Interaction matrix (for cold-start detection)
+            self._interaction_matrix = sparse.load_npz(str(INTERACTION_MATRIX_PATH))
 
-        # 3. Interaction matrix (for cold-start detection)
-        self._interaction_matrix = sparse.load_npz(str(INTERACTION_MATRIX_PATH))
+            # 4. Content-based artifacts
+            (
+                self._embeddings,
+                self._game_id_to_embed_idx,
+                self._embed_idx_to_game_id,
+            ) = load_content_artifacts()
+            self._faiss_index = load_faiss_index()
 
-        # 4. Content-based artifacts
-        (
-            self._embeddings,
-            self._game_id_to_embed_idx,
-            self._embed_idx_to_game_id,
-        ) = load_content_artifacts()
-        self._faiss_index = load_faiss_index()
+            # 5. Games DataFrame
+            self._games_df = pd.read_parquet(str(GAMES_FEATURES_PATH))
 
-        # 5. Games DataFrame
-        self._games_df = pd.read_parquet(str(GAMES_FEATURES_PATH))
+            # 6. Popularity + Hybrid rankers
+            self._popularity_ranker = PopularityRanker()
+            self._popularity_ranker.load()
 
-        # 6. Popularity + Hybrid rankers
+            self._hybrid_ranker = HybridRanker(
+                self._popularity_ranker,
+                cf_weight=self.cf_weight,
+                cb_weight=self.cb_weight,
+                pop_weight=self.pop_weight,
+                diversity_factor=self.diversity_factor,
+            )
+
+            # 7. Explanation generator
+            self._explanation_gen = ExplanationGenerator(self._games_df)
+
+            self._loaded = True
+            elapsed = time.time() - t0
+            log.info(f"HybridRecommender ready in {elapsed:.2f}s")
+        except Exception as e:
+            log.warning(f"Full model artifacts missing ({e}). Building lightweight fallback recommender...")
+            self._load_fallback()
+
+    def _load_fallback(self) -> None:
+        import faiss
+        from pathlib import Path
+        from sklearn.feature_extraction.text import TfidfVectorizer
+
+        t0 = time.time()
+        catalog_path = Path("models") / "games_catalog.parquet"
+        if catalog_path.exists():
+            df = pd.read_parquet(catalog_path)
+        elif Path("data/games.csv").exists():
+            df = pd.read_csv("data/games.csv")
+        else:
+            df = pd.DataFrame([
+                {"app_id": 730, "title": "Counter-Strike 2", "rating": "Very Positive", "positive_ratio": 88.0, "price_final": 0.0, "user_reviews": 7500000, "tags": ["FPS", "Multiplayer", "Shooter"]},
+                {"app_id": 570, "title": "Dota 2", "rating": "Very Positive", "positive_ratio": 82.0, "price_final": 0.0, "user_reviews": 2100000, "tags": ["MOBA", "Strategy", "Multiplayer"]},
+                {"app_id": 1091500, "title": "Cyberpunk 2077", "rating": "Very Positive", "positive_ratio": 83.0, "price_final": 59.99, "user_reviews": 650000, "tags": ["RPG", "Open World", "Sci-Fi"]},
+                {"app_id": 1245620, "title": "ELDEN RING", "rating": "Very Positive", "positive_ratio": 92.0, "price_final": 59.99, "user_reviews": 600000, "tags": ["Souls-like", "RPG", "Open World"]},
+                {"app_id": 1086940, "title": "Baldur's Gate 3", "rating": "Overwhelmingly Positive", "positive_ratio": 96.0, "price_final": 59.99, "user_reviews": 550000, "tags": ["RPG", "Turn-Based", "Story Rich"]},
+            ])
+
+        # Ensure essential columns exist
+        if "tags" not in df.columns:
+            df["tags"] = [["Action", "Indie"]] * len(df)
+        if "user_reviews" not in df.columns:
+            df["user_reviews"] = 1000
+        if "positive_ratio" not in df.columns:
+            df["positive_ratio"] = 85.0
+
+        self._games_df = df
+        self._game_id_map = {int(row["app_id"]): idx for idx, row in df.iterrows()}
+        self._idx_to_game_id = {idx: aid for aid, idx in self._game_id_map.items()}
+        self._game_id_to_embed_idx = self._game_id_map
+        self._embed_idx_to_game_id = self._idx_to_game_id
+        self._user_id_map = {}
+        self._interaction_matrix = None
+
+        # Build TF-IDF vectors
+        tags_str = df["title"].fillna("").astype(str) + " " + df["tags"].apply(lambda t: " ".join(t) if isinstance(t, list) else str(t))
+        vec = TfidfVectorizer(max_features=64, stop_words="english")
+        embeds = vec.fit_transform(tags_str).toarray().astype(np.float32)
+        faiss.normalize_L2(embeds)
+        self._embeddings = embeds
+
+        # Build FAISS index
+        index = faiss.IndexFlatIP(64)
+        index.add(embeds)
+        self._faiss_index = index
+
+        # Popularity Ranker
         self._popularity_ranker = PopularityRanker()
-        self._popularity_ranker.load()
+        self._popularity_ranker._games_df = df
+        self._popularity_ranker._scores = dict(zip(df["app_id"], df["positive_ratio"] / 100.0))
+        self._popularity_ranker._loaded = True
 
         self._hybrid_ranker = HybridRanker(
             self._popularity_ranker,
-            cf_weight=self.cf_weight,
-            cb_weight=self.cb_weight,
-            pop_weight=self.pop_weight,
+            cf_weight=0.0,
+            cb_weight=0.7,
+            pop_weight=0.3,
             diversity_factor=self.diversity_factor,
         )
-
-        # 7. Explanation generator
         self._explanation_gen = ExplanationGenerator(self._games_df)
-
         self._loaded = True
         elapsed = time.time() - t0
-        log.info(f"HybridRecommender ready in {elapsed:.2f}s")
+        log.info(f"Fallback recommender loaded with {len(df)} games in {elapsed:.2f}s")
 
     def recommend(
         self,

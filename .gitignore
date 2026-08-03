@@ -19,6 +19,7 @@ data/*.parquet
 
 # ML Model Artifacts (Trained weights & FAISS binary indices)
 /models/
+!/models/games_catalog.parquet
 /models/*.pkl
 /models/*.bin
 /models/*.npy

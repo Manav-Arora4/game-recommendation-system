@@ -28,13 +28,14 @@ async def get_redis() -> Optional[aioredis.Redis]:
     """
     global _pool, _client
 
-    if not settings.REDIS_URL:
+    url = (settings.REDIS_URL or "").strip()
+    if not url or url.lower() in ("none", "false", "null", "undefined"):
         return None
 
     if _client is None:
         try:
             _pool = aioredis.ConnectionPool.from_url(
-                settings.REDIS_URL,
+                url,
                 max_connections=10,
                 decode_responses=True,
             )

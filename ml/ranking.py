@@ -81,6 +81,10 @@ class PopularityRanker:
         """Return the popularity score [0, 1] for a game. 0.0 if unknown."""
         if not self._loaded:
             self.load()
+        if hasattr(self, "_scores") and isinstance(self._scores, dict):
+            return float(self._scores.get(app_id, 0.0))
+        if getattr(self, "_game_id_to_pop_idx", None) is None:
+            return 0.0
         idx = self._game_id_to_pop_idx.get(app_id)
         if idx is None:
             return 0.0
