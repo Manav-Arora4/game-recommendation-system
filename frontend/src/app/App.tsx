@@ -288,11 +288,6 @@ export default function App() {
           <OnboardingPanel onComplete={handleLoginComplete} />
 
           <div className="mt-12 max-w-4xl mx-auto">
-            <h2 className="text-xl text-gray-300 mb-4 font-semibold">Top Recommendation Preview</h2>
-            <SimplifiedFeatured />
-          </div>
-
-          <div className="mt-12 max-w-4xl mx-auto">
             <h2 className="text-xl text-gray-300 mb-4 font-semibold">How It Works</h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {[
