@@ -4,7 +4,7 @@ Database Setup
 Async SQLAlchemy engine supporting PostgreSQL (Neon/Render) and SQLite fallback.
 """
 
-import os
+import re
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
@@ -14,16 +14,28 @@ settings = get_settings()
 
 db_url = settings.DATABASE_URL or "sqlite+aiosqlite:///./steam_recommender.db"
 
-# Format PostgreSQL connection string for asyncpg driver
-if db_url.startswith("postgresql://") or db_url.startswith("postgres://"):
-    db_url = db_url.replace("postgresql://", "postgresql+asyncpg://", 1)
-    db_url = db_url.replace("postgres://", "postgresql+asyncpg://", 1)
-    if "sslmode=" in db_url:
-        db_url = db_url.replace("sslmode=require", "ssl=require").replace("sslmode=prefer", "ssl=prefer").replace("sslmode=disable", "ssl=disable")
+# Normalize any postgres:// or postgresql:// prefix to postgresql+asyncpg://
+# Also works if already postgresql+asyncpg://
+if db_url.startswith("postgres://"):
+    db_url = "postgresql+asyncpg://" + db_url[len("postgres://"):]
+elif db_url.startswith("postgresql://"):
+    db_url = "postgresql+asyncpg://" + db_url[len("postgresql://"):]
+
+# Strip sslmode=... query param — asyncpg uses ssl= connect_args instead
+db_url = re.sub(r"[?&]sslmode=[^&]*", "", db_url)
+# Clean up trailing ? if sslmode was the only param
+db_url = db_url.rstrip("?&")
+
+# asyncpg requires ssl=True for Neon/Render Postgres — pass via connect_args
+connect_args = {}
+is_postgres = db_url.startswith("postgresql+asyncpg://")
+if is_postgres:
+    connect_args["ssl"] = "require"
 
 engine = create_async_engine(
     db_url,
     echo=settings.DEBUG,
+    connect_args=connect_args,
 )
 
 AsyncSessionLocal = async_sessionmaker(

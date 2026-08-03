@@ -56,30 +56,18 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         log.warning(f"Database init warning: {e}")
 
-    from pathlib import Path
-    from ml.config import LIGHTFM_MODEL_PATH, FAISS_INDEX_PATH, GAME_EMBEDDINGS_PATH
-
-    models_exist = all([
-        LIGHTFM_MODEL_PATH.exists(),
-        FAISS_INDEX_PATH.exists(),
-        GAME_EMBEDDINGS_PATH.exists(),
-    ])
-
-    if models_exist:
-        log.info("Loading HybridRecommender ...")
+    log.info("Loading HybridRecommender (with automatic fallback if needed) ...")
+    try:
         from ml.predict import HybridRecommender
         _recommender = HybridRecommender(
             cf_weight=settings.CF_WEIGHT,
             cb_weight=settings.CB_WEIGHT,
             pop_weight=settings.POP_WEIGHT,
         )
-        _recommender.load()
+        _recommender.load()  # automatically falls back to games_catalog.parquet if pkl files missing
         log.info("HybridRecommender ready.")
-    else:
-        log.warning(
-            "Model artifacts not found. Run 'python ml/train_hybrid.py' first. "
-            "Recommendation endpoints will return 503 until models are loaded."
-        )
+    except Exception as e:
+        log.error(f"Failed to load HybridRecommender: {e}")
 
     yield
 
