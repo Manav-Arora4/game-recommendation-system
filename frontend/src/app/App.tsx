@@ -82,7 +82,7 @@ export default function App() {
 
   const loadRecs = (forceRefresh = false, targetOffset?: number) => {
     setRecsLoading(true);
-    const newOffset = targetOffset !== undefined ? targetOffset : (forceRefresh ? recOffset + 20 : recOffset);
+    const newOffset = targetOffset !== undefined ? targetOffset : 0;
     setRecOffset(newOffset);
 
     fetchRecommendations(20, forceRefresh, newOffset)
@@ -129,19 +129,20 @@ export default function App() {
         localStorage.removeItem("steam_jwt_token");
         setIsFirstTimeUser(true);
       });
-    loadRecs(false);
+    loadRecs(false, 0);
     loadTrending();
   };
 
   const handleLoginComplete = async () => {
     setIsFirstTimeUser(false);
+    setActiveNav("Home"); // Always take user to Home page on login
     setIsSyncing(true);
     try {
       await syncLibrary();
     } catch (_) {}
     setIsSyncing(false);
     fetchUserProfile().then(setUserProfile).catch(() => {});
-    loadRecs(true);
+    loadRecs(false, 0); // Always start with Batch 1 (offset 0)
   };
 
   useEffect(() => {
@@ -212,7 +213,12 @@ export default function App() {
                 {(["Home", "For You", "Discover", "Wishlist", "Library", "Insights"] as NavItem[]).map((item) => (
                   <button
                     key={item}
-                    onClick={() => setActiveNav(item)}
+                    onClick={() => {
+                      setActiveNav(item);
+                      if (item === "For You" && recOffset !== 0) {
+                        loadRecs(false, 0); // Always start at Batch 1 when clicking For You
+                      }
+                    }}
                     className={`flex items-center gap-1.5 px-3 py-2 rounded transition-colors relative ${
                       activeNav === item ? "text-white bg-[#2a2d3a] font-medium" : "text-gray-400 hover:text-white hover:bg-[#2a2d3a]/60"
                     }`}

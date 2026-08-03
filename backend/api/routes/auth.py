@@ -95,9 +95,9 @@ async def steam_callback(
     # Issue JWT
     token, expires_in = create_access_token(steam_id, str(user.id))
 
-    # Redirect to frontend with token
-    frontend_url = settings.STEAM_REALM
-    redirect_url = f"{frontend_url}/auth/callback#token={token}&expires_in={expires_in}"
+    # Redirect to frontend root URL with token in hash
+    frontend_url = settings.STEAM_REALM.rstrip("/")
+    redirect_url = f"{frontend_url}/#token={token}&expires_in={expires_in}"
     return RedirectResponse(url=redirect_url, status_code=302)
 
 
