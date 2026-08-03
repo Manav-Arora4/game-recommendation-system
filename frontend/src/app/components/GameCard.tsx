@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Star, Bookmark, EyeOff, Info, CheckCircle, Check } from "lucide-react";
+import { Star, Bookmark, Info, CheckCircle, Check } from "lucide-react";
 import { SteamImage } from "./SteamImage";
 import { submitFeedback } from "../services/api";
 
@@ -32,7 +32,6 @@ const confidenceColor = {
 
 export function GameCard({ game, size = "medium", artworkType = "header", onHide }: GameCardProps) {
   const [isSaved, setIsSaved] = useState(false);
-  const [isHidden, setIsHidden] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const handleSave = async (e: React.MouseEvent) => {
@@ -56,20 +55,6 @@ export function GameCard({ game, size = "medium", artworkType = "header", onHide
     setIsSaved(true);
     setSubmitting(false);
   };
-
-  const handleNotInterested = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (submitting) return;
-    setSubmitting(true);
-    try {
-      await submitFeedback(game.id, "not_interested");
-    } catch (_) {}
-    setIsHidden(true);
-    if (onHide) onHide(game.id);
-    setSubmitting(false);
-  };
-
-  if (isHidden) return null;
 
   return (
     <div className="bg-[#1a1d29] rounded overflow-hidden group cursor-pointer transition-all duration-300 hover:scale-[1.02] hover:shadow-lg hover:shadow-blue-900/20">
@@ -139,13 +124,6 @@ export function GameCard({ game, size = "medium", artworkType = "header", onHide
           title={isSaved ? "Saved to your list" : "Save for later"}
         >
           {isSaved ? <Check className="w-4 h-4 text-white" /> : <Bookmark className="w-4 h-4" />}
-        </button>
-        <button
-          onClick={handleNotInterested}
-          className="p-2 bg-[#2a2d3a] hover:bg-red-900/50 hover:text-red-300 text-gray-400 rounded transition-colors"
-          title="Not interested (Hide game)"
-        >
-          <EyeOff className="w-4 h-4" />
         </button>
       </div>
     </div>

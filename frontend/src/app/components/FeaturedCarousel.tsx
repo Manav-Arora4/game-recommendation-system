@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { ChevronLeft, ChevronRight, Bookmark, EyeOff, Info, Cpu } from "lucide-react";
+import { ChevronLeft, ChevronRight, Bookmark, Info, Cpu } from "lucide-react";
 import { SteamImage } from "./SteamImage";
 import { Game } from "./GameCard";
 
@@ -156,17 +156,36 @@ export function FeaturedCarousel({ games }: FeaturedCarouselProps) {
 
           {/* Actions */}
           <div className="flex items-center gap-3">
-            <button className="bg-blue-600 hover:bg-blue-700 px-6 py-3 rounded flex items-center gap-2 transition-colors">
+            <button
+              onClick={() => window.open(`https://store.steampowered.com/app/${game.id}`, "_blank")}
+              className="bg-blue-600 hover:bg-blue-700 px-6 py-3 rounded flex items-center gap-2 transition-colors text-sm font-medium"
+            >
               <Info className="w-5 h-5" />
-              View Details
+              View on Steam
             </button>
-            <button className="bg-white/10 hover:bg-white/20 backdrop-blur-sm px-4 py-3 rounded flex items-center gap-2 transition-colors">
+            <button
+              onClick={() => {
+                try {
+                  const stored = localStorage.getItem("saved_wishlist_games");
+                  const list = stored ? JSON.parse(stored) : [];
+                  if (!list.some((g: any) => g.id === game.id)) {
+                    list.push({
+                      id: game.id,
+                      title: game.title,
+                      image: game.image,
+                      rating: game.rating || 4.5,
+                      tags: game.tags || [],
+                      reasonRecommended: game.reasons?.[0] || "Featured Pick",
+                    });
+                    localStorage.setItem("saved_wishlist_games", JSON.stringify(list));
+                    window.dispatchEvent(new Event("wishlist_updated"));
+                  }
+                } catch (_) {}
+              }}
+              className="bg-white/10 hover:bg-white/20 backdrop-blur-sm px-4 py-3 rounded flex items-center gap-2 transition-colors text-sm font-medium"
+            >
               <Bookmark className="w-5 h-5" />
               Save For Later
-            </button>
-            <button className="bg-white/10 hover:bg-white/20 backdrop-blur-sm px-4 py-3 rounded flex items-center gap-2 transition-colors text-gray-300">
-              <EyeOff className="w-5 h-5" />
-              Not Interested
             </button>
           </div>
         </div>
