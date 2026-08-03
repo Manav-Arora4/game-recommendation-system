@@ -18,12 +18,12 @@ data/*.json
 data/*.parquet
 
 # ML Model Artifacts (Trained weights & FAISS binary indices)
-models/
-models/*.pkl
-models/*.bin
-models/*.npy
-models/*.npz
-models/*.faiss
+/models/
+/models/*.pkl
+/models/*.bin
+/models/*.npy
+/models/*.npz
+/models/*.faiss
 
 # Environment Variables & Secrets
 .env

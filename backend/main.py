@@ -102,11 +102,16 @@ Recommendation btw — AI-powered Steam game recommendation platform.
         lifespan=lifespan,
     )
 
-    # CORS — allow Next.js frontend
+    # CORS — allow frontend
+    origins = settings.cors_origins_list
+    allow_creds = True
+    if "*" in origins:
+        allow_creds = False
+
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=settings.cors_origins_list,
-        allow_credentials=True,
+        allow_origins=origins,
+        allow_credentials=allow_creds,
         allow_methods=["*"],
         allow_headers=["*"],
     )

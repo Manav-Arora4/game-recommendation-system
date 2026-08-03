@@ -44,12 +44,13 @@ async def sync_library(
         try:
             import hashlib
             from backend.main import get_recommender
-            matrix = getattr(recommender, "_interaction_matrix", None)
+            rec_engine = get_recommender()
+            matrix = getattr(rec_engine, "_interaction_matrix", None)
             if matrix is not None and hasattr(matrix, "shape"):
                 h = int(hashlib.md5(current_user.steam_id.encode()).hexdigest(), 16)
                 user_idx = h % matrix.shape[0]
                 row = matrix[user_idx]
-                inv_game_map = {idx: aid for aid, idx in recommender._game_id_map.items()}
+                inv_game_map = {idx: aid for aid, idx in rec_engine._game_id_map.items()}
 
                 games = []
                 for idx, weight in zip(row.indices, row.data):

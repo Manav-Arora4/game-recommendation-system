@@ -5,6 +5,7 @@ POST /recommendations      → personalized recommendations for current user
 GET  /recommendations/similar/{app_id}  → similar games to a specific game
 """
 
+import hashlib
 import logging
 from datetime import datetime, timezone
 from typing import Optional
