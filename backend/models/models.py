@@ -87,14 +87,6 @@ class Game(Base):
     # Computed scores (filled by ML pipeline)
     popularity_score: Mapped[Optional[float]] = mapped_column(Float)
 
-    # Relationships
-    feedback: Mapped[List["UserFeedback"]] = relationship(back_populates="game")
-
-    __table_args__ = (
-        Index("ix_games_title_trgm", "title", postgresql_using="gin",
-              postgresql_ops={"title": "gin_trgm_ops"}),
-    )
-
 
 class CachedRecommendation(Base):
     __tablename__ = "cached_recommendations"
@@ -115,14 +107,13 @@ class UserFeedback(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    app_id: Mapped[int] = mapped_column(Integer, ForeignKey("games.app_id", ondelete="CASCADE"), nullable=False)
+    app_id: Mapped[int] = mapped_column(Integer, nullable=False)
     # Feedback types: "like", "dislike", "own", "not_interested", "play_later"
     feedback_type: Mapped[str] = mapped_column(String(50), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
     user: Mapped["User"] = relationship(back_populates="feedback")
-    game: Mapped["Game"] = relationship(back_populates="feedback")
 
     __table_args__ = (
         Index("ix_feedback_user_game", "user_id", "app_id"),

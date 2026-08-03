@@ -54,19 +54,25 @@ async def init_db():
     """Create all database tables on startup and add missing columns."""
     import backend.models.models  # Ensures all SQLAlchemy models are registered with Base.metadata
 
+    # 1. Create all tables in a clean, primary transaction block
     async with engine.begin() as conn:
-        try:
+        await conn.run_sync(Base.metadata.create_all)
+
+    # 2. Optional: pg_trgm extension (isolated so failure won't abort table creation)
+    try:
+        async with engine.begin() as conn:
             from sqlalchemy import text
             await conn.execute(text("CREATE EXTENSION IF NOT EXISTS pg_trgm;"))
-        except Exception:
-            pass
+    except Exception:
+        pass
 
-        await conn.run_sync(Base.metadata.create_all)
-        try:
+    # 3. Optional: schema migration for game_name column (isolated)
+    try:
+        async with engine.begin() as conn:
             from sqlalchemy import text
             await conn.execute(text("ALTER TABLE steam_library ADD COLUMN game_name VARCHAR(500);"))
-        except Exception:
-            pass  # Column already exists
+    except Exception:
+        pass  # Column already exists
 
 
 async def get_db():
@@ -78,5 +84,3 @@ async def get_db():
         except Exception:
             await session.rollback()
             raise
-        finally:
-            await session.close()
