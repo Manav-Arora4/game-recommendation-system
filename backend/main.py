@@ -99,14 +99,11 @@ Recommendation btw — AI-powered Steam game recommendation platform.
         lifespan=lifespan,
     )
 
-    # CORS — allow frontend
-    origins = settings.cors_origins_list
-    allow_creds = "*" not in origins
-
+    # CORS — allow all origins for Bearer token API
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=origins,
-        allow_credentials=allow_creds,
+        allow_origins=["*"],
+        allow_credentials=False,
         allow_methods=["*"],
         allow_headers=["*"],
     )
