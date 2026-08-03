@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Cpu, Database, BarChart2, Sparkles, CheckCircle, Loader2 } from "lucide-react";
-import { connectSteamId } from "../services/api";
+import { Cpu, Database, BarChart2, Sparkles, CheckCircle, Loader2, AlertCircle } from "lucide-react";
+import { connectSteamId, getSteamLoginUrl } from "../services/api";
 
 type AuthStep =
   | "sign-in"
@@ -25,20 +25,18 @@ export function OnboardingPanel({ onComplete }: OnboardingPanelProps) {
   const [step, setStep] = useState<AuthStep>("sign-in");
   const [completedSteps, setCompletedSteps] = useState<Set<AuthStep>>(new Set());
   const [currentProcessing, setCurrentProcessing] = useState<AuthStep | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [connecting, setConnecting] = useState(false);
 
   const handleSignIn = async () => {
     try {
-      // Attempt real Steam OpenID redirect from backend
-      const res = await fetch("http://localhost:8000/auth/steam/login");
-      if (res.ok) {
-        const data = await res.json();
-        if (data?.url) {
-          window.location.href = data.url;
-          return;
-        }
+      const url = await getSteamLoginUrl();
+      if (url) {
+        window.location.href = url;
+        return;
       }
     } catch (e) {
-      console.warn("Backend auth offline or using local demo mode:", e);
+      console.warn("Backend auth offline or error:", e);
     }
 
     // Fallback demo sync animation
@@ -74,34 +72,52 @@ export function OnboardingPanel({ onComplete }: OnboardingPanelProps) {
           Connect your Steam account to receive personalized game recommendations powered by AI.
         </p>
 
+        {errorMsg && (
+          <div className="max-w-md mx-auto mb-6 bg-red-900/40 border border-red-500/50 rounded-lg p-3 flex items-center gap-2 text-red-200 text-xs text-left">
+            <AlertCircle className="w-4 h-4 text-red-400 flex-shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+
         {/* Steam ID Direct Input or OpenID */}
         <div className="space-y-4 max-w-md mx-auto mb-8">
           <div className="flex gap-2">
             <input
               type="text"
               id="steam-id-input"
-              placeholder="Enter Steam ID64 (e.g. 76561198000000000)..."
+              placeholder="Enter Steam ID64, profile link, or vanity handle (e.g. totembtw)..."
               className="bg-[#2a2d3a] border border-gray-700 text-white rounded px-4 py-3 flex-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
             <button
+              disabled={connecting}
               onClick={async () => {
                 const val = (document.getElementById("steam-id-input") as HTMLInputElement)?.value.trim();
-                const steamId = val || "76561198000000000";
+                if (!val) {
+                  setErrorMsg("Please enter your Steam ID, profile link, or vanity username.");
+                  return;
+                }
+                setErrorMsg(null);
+                setConnecting(true);
                 try {
-                  const data = await connectSteamId(steamId);
+                  const data = await connectSteamId(val);
                   if (data?.access_token) {
                     localStorage.setItem("steam_jwt_token", data.access_token);
-                    localStorage.setItem("steam_user_id", steamId);
+                    localStorage.setItem("steam_user_id", val);
                     onComplete();
+                  } else {
+                    setErrorMsg("Failed to connect. Backend returned invalid response.");
                   }
-                } catch (e) {
-                  localStorage.setItem("steam_user_id", steamId);
-                  onComplete();
+                } catch (e: any) {
+                  setErrorMsg(
+                    e.message || "Failed to connect to backend server. Make sure VITE_API_URL environment variable is set on Vercel."
+                  );
+                } finally {
+                  setConnecting(false);
                 }
               }}
-              className="bg-blue-600 hover:bg-blue-700 text-white px-5 py-3 rounded text-sm font-semibold transition-colors whitespace-nowrap"
+              className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-5 py-3 rounded text-sm font-semibold transition-colors whitespace-nowrap flex items-center gap-2"
             >
-              Connect
+              {connecting ? <Loader2 className="w-4 h-4 animate-spin" /> : "Connect"}
             </button>
           </div>
 
