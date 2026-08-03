@@ -3,10 +3,20 @@ import { Search, Filter, Tag, Star, DollarSign, RefreshCw } from "lucide-react";
 import { searchGames, fetchTags } from "../services/api";
 import { GameCard } from "./GameCard";
 
-export function SearchCatalog() {
+interface SearchCatalogProps {
+  initialTag?: string;
+}
+
+export function SearchCatalog({ initialTag = "" }: SearchCatalogProps) {
   const [query, setQuery] = useState("");
-  const [selectedTag, setSelectedTag] = useState<string>("");
+  const [selectedTag, setSelectedTag] = useState<string>(initialTag);
   const [allTags, setAllTags] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (initialTag) {
+      setSelectedTag(initialTag);
+    }
+  }, [initialTag]);
   const [minRating, setMinRating] = useState<number>(0);
   const [maxPrice, setMaxPrice] = useState<number>(100);
   const [results, setResults] = useState<any[]>([]);

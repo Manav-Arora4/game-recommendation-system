@@ -1,6 +1,6 @@
 import {
   Search, User, Bell, Menu, Library, Cpu, Sparkles,
-  Home, Compass, BarChart2, ChevronRight, AlertCircle, RefreshCw, Star, ShieldCheck,
+  Home, Compass, BarChart2, ChevronRight, ChevronLeft, AlertCircle, RefreshCw, Star, ShieldCheck, Bookmark,
 } from "lucide-react";
 import { FeaturedCarousel } from "./components/FeaturedCarousel";
 import { GameCard, Game } from "./components/GameCard";
@@ -10,25 +10,27 @@ import { InsightsDashboard } from "./components/InsightsDashboard";
 import { SearchCatalog } from "./components/SearchCatalog";
 import { SteamLibraryView } from "./components/SteamLibraryView";
 import { PrivacyPolicyModal } from "./components/PrivacyPolicyModal";
+import { WishlistView } from "./components/WishlistView";
 import { useState, useEffect } from "react";
 import { fetchRecommendations, fetchUserProfile, syncLibrary, searchGames } from "./services/api";
 
 const discoverCategories = [
-  { label: "Recommended by Genre", icon: "🎭" },
-  { label: "Because You Played", icon: "🎮" },
-  { label: "Hidden Gems", icon: "💎" },
-  { label: "Recently Released", icon: "🆕" },
-  { label: "Highly Rated RPGs", icon: "⚔️" },
-  { label: "Popular With Similar Players", icon: "👥" },
-  { label: "Indie Picks", icon: "🌱" },
-  { label: "Multiplayer Hits", icon: "🌐" },
+  { label: "Recommended by Genre", icon: "🎭", tag: "Action" },
+  { label: "Because You Played", icon: "🎮", tag: "Adventure" },
+  { label: "Hidden Gems", icon: "💎", tag: "Indie" },
+  { label: "Recently Released", icon: "🆕", tag: "Singleplayer" },
+  { label: "Highly Rated RPGs", icon: "⚔️", tag: "RPG" },
+  { label: "Popular With Similar Players", icon: "👥", tag: "Strategy" },
+  { label: "Indie Picks", icon: "🌱", tag: "Indie" },
+  { label: "Multiplayer Hits", icon: "🌐", tag: "Multiplayer" },
 ];
 
-type NavItem = "Home" | "For You" | "Discover" | "Library" | "Insights";
+type NavItem = "Home" | "For You" | "Discover" | "Wishlist" | "Library" | "Insights";
 
 export default function App() {
   const [isFirstTimeUser, setIsFirstTimeUser] = useState(false);
   const [activeNav, setActiveNav] = useState<NavItem>("Home");
+  const [selectedTag, setSelectedTag] = useState<string>("");
   const [liveRecs, setLiveRecs] = useState<Game[]>([]);
   const [trendingGames, setTrendingGames] = useState<Game[]>([]);
   const [userProfile, setUserProfile] = useState<any>(null);
@@ -37,12 +39,32 @@ export default function App() {
   const [recsLoading, setRecsLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [recOffset, setRecOffset] = useState(0);
+  const [wishlistCount, setWishlistCount] = useState(0);
 
   // Privacy Policy Acceptance State
   const [isPrivacyAccepted, setIsPrivacyAccepted] = useState<boolean>(() => {
     return localStorage.getItem("privacy_policy_accepted_v1") === "true";
   });
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
+
+  const updateWishlistCount = () => {
+    try {
+      const stored = localStorage.getItem("saved_wishlist_games");
+      if (stored) {
+        setWishlistCount(JSON.parse(stored).length);
+      } else {
+        setWishlistCount(0);
+      }
+    } catch (_) {
+      setWishlistCount(0);
+    }
+  };
+
+  useEffect(() => {
+    updateWishlistCount();
+    window.addEventListener("wishlist_updated", updateWishlistCount);
+    return () => window.removeEventListener("wishlist_updated", updateWishlistCount);
+  }, []);
 
   const formatRecs = (data: any): Game[] => {
     if (!data?.recommendations?.length) return [];
@@ -58,10 +80,10 @@ export default function App() {
     }));
   };
 
-  const loadRecs = (forceRefresh = false) => {
+  const loadRecs = (forceRefresh = false, targetOffset?: number) => {
     setRecsLoading(true);
-    const newOffset = forceRefresh ? recOffset + 20 : 0;
-    if (forceRefresh) setRecOffset(newOffset);
+    const newOffset = targetOffset !== undefined ? targetOffset : (forceRefresh ? recOffset + 20 : recOffset);
+    setRecOffset(newOffset);
 
     fetchRecommendations(20, forceRefresh, newOffset)
       .then((data) => {
@@ -187,11 +209,11 @@ export default function App() {
 
             {!isFirstTimeUser && (
               <div className="hidden lg:flex items-center gap-1 text-sm">
-                {(["Home", "For You", "Discover", "Library", "Insights"] as NavItem[]).map((item) => (
+                {(["Home", "For You", "Discover", "Wishlist", "Library", "Insights"] as NavItem[]).map((item) => (
                   <button
                     key={item}
                     onClick={() => setActiveNav(item)}
-                    className={`flex items-center gap-1.5 px-3 py-2 rounded transition-colors ${
+                    className={`flex items-center gap-1.5 px-3 py-2 rounded transition-colors relative ${
                       activeNav === item ? "text-white bg-[#2a2d3a] font-medium" : "text-gray-400 hover:text-white hover:bg-[#2a2d3a]/60"
                     }`}
                   >
@@ -199,8 +221,14 @@ export default function App() {
                     {item === "Insights" && <BarChart2 className="w-4 h-4" />}
                     {item === "For You" && <Sparkles className="w-4 h-4 text-blue-400" />}
                     {item === "Discover" && <Compass className="w-4 h-4" />}
+                    {item === "Wishlist" && <Bookmark className="w-4 h-4 text-yellow-400" />}
                     {item === "Home" && <Home className="w-4 h-4" />}
                     {item}
+                    {item === "Wishlist" && wishlistCount > 0 && (
+                      <span className="bg-yellow-500 text-black font-bold text-[10px] px-1.5 py-0.2 rounded-full ml-1">
+                        {wishlistCount}
+                      </span>
+                    )}
                   </button>
                 ))}
               </div>
@@ -270,7 +298,6 @@ export default function App() {
       {/* Main Content */}
       {isFirstTimeUser ? (
         <div className="container mx-auto px-6 py-12">
-          {/* Error Banner if login was cancelled or back button pressed */}
           {loginError && (
             <div className="max-w-md mx-auto mb-6 bg-red-900/40 border border-red-500/50 rounded-lg p-4 flex items-center gap-3 text-red-200 text-sm">
               <AlertCircle className="w-5 h-5 text-red-400 flex-shrink-0" />
@@ -319,30 +346,58 @@ export default function App() {
             <InsightsDashboard />
           ) : activeNav === "Library" ? (
             <SteamLibraryView />
+          ) : activeNav === "Wishlist" ? (
+            <WishlistView />
           ) : activeNav === "Discover" ? (
-            <SearchCatalog />
+            <SearchCatalog initialTag={selectedTag} />
           ) : activeNav === "For You" ? (
 
             /* ── Dedicated Personalized "For You" Tab ── */
             <div className="px-6 py-8 space-y-10">
-              <div className="flex items-center justify-between border-b border-[#2a2d3a] pb-4">
+              <div className="flex items-center justify-between border-b border-[#2a2d3a] pb-4 flex-wrap gap-4">
                 <div>
                   <h1 className="text-3xl font-bold flex items-center gap-2">
                     <Sparkles className="w-8 h-8 text-blue-400" />
                     For You — Personalized Recommendations
                   </h1>
                   <p className="text-gray-400 text-sm mt-1">
-                    Generated by your 50% CF + 30% CB + 20% Popularity hybrid model. Every refresh returns new picks!
+                    Generated by your 50% CF + 30% CB + 20% Popularity hybrid model. Use batch arrows or refresh!
                   </p>
                 </div>
-                <button
-                  onClick={() => loadRecs(true)}
-                  disabled={recsLoading}
-                  className="bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-medium text-sm px-4 py-2 rounded flex items-center gap-2 transition-colors shadow-lg shadow-blue-900/30"
-                >
-                  <RefreshCw className={`w-4 h-4 ${recsLoading ? "animate-spin" : ""}`} />
-                  {recsLoading ? "Generating New Games..." : "Refresh For Different Games"}
-                </button>
+
+                {/* Batch Pagination & Refresh Controls */}
+                <div className="flex items-center gap-2">
+                  <button
+                    disabled={recOffset <= 0 || recsLoading}
+                    onClick={() => loadRecs(true, Math.max(0, recOffset - 20))}
+                    className="bg-[#2a2d3a] hover:bg-[#363a4a] disabled:opacity-40 text-white p-2 rounded transition-colors border border-gray-700"
+                    title="Previous Batch"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                  </button>
+
+                  <span className="text-xs text-gray-300 font-mono bg-[#171a21] border border-[#2a2d3a] px-3 py-2 rounded">
+                    Batch {Math.floor(recOffset / 20) + 1}
+                  </span>
+
+                  <button
+                    disabled={recsLoading}
+                    onClick={() => loadRecs(true, recOffset + 20)}
+                    className="bg-[#2a2d3a] hover:bg-[#363a4a] disabled:opacity-40 text-white p-2 rounded transition-colors border border-gray-700"
+                    title="Next Batch"
+                  >
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+
+                  <button
+                    onClick={() => loadRecs(true, recOffset + 20)}
+                    disabled={recsLoading}
+                    className="bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-medium text-sm px-4 py-2 rounded flex items-center gap-2 transition-colors shadow-lg shadow-blue-900/30"
+                  >
+                    <RefreshCw className={`w-4 h-4 ${recsLoading ? "animate-spin" : ""}`} />
+                    {recsLoading ? "Generating..." : "Refresh Picks"}
+                  </button>
+                </div>
               </div>
 
               {recsLoading || isSyncing ? (
@@ -417,7 +472,7 @@ export default function App() {
                       <Star className="w-6 h-6 text-yellow-400 fill-current" />
                       Top Rated Steam Hits
                     </h2>
-                    <button onClick={() => setActiveNav("Discover")} className="text-sm text-gray-400 hover:text-white transition-colors flex items-center gap-1">
+                    <button onClick={() => { setSelectedTag(""); setActiveNav("Discover"); }} className="text-sm text-gray-400 hover:text-white transition-colors flex items-center gap-1">
                       Browse All <ChevronRight className="w-4 h-4" />
                     </button>
                   </div>
@@ -429,7 +484,7 @@ export default function App() {
                   </div>
                 </section>
 
-                {/* Discover Categories */}
+                {/* Discover Categories (Fully Functional Filter Navigation) */}
                 <section>
                   <div className="flex items-center justify-between mb-4">
                     <h2 className="text-2xl font-bold flex items-center gap-2">
@@ -440,11 +495,14 @@ export default function App() {
                     {discoverCategories.map((cat) => (
                       <button
                         key={cat.label}
-                        onClick={() => setActiveNav("Discover")}
-                        className="bg-[#1a1d29] hover:bg-[#2a2d3a] p-4 rounded-lg text-left transition-colors border border-transparent hover:border-blue-500/20 flex items-center gap-3"
+                        onClick={() => {
+                          setSelectedTag(cat.tag);
+                          setActiveNav("Discover");
+                        }}
+                        className="bg-[#1a1d29] hover:bg-[#2a2d3a] p-4 rounded-lg text-left transition-all border border-transparent hover:border-blue-500/40 hover:scale-[1.02] flex items-center gap-3 group"
                       >
-                        <span className="text-2xl flex-shrink-0">{cat.icon}</span>
-                        <span className="text-sm text-gray-300 font-medium">{cat.label}</span>
+                        <span className="text-2xl flex-shrink-0 group-hover:scale-110 transition-transform">{cat.icon}</span>
+                        <span className="text-sm text-gray-300 font-medium group-hover:text-white transition-colors">{cat.label}</span>
                       </button>
                     ))}
                   </div>

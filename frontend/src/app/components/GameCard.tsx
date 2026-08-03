@@ -41,10 +41,19 @@ export function GameCard({ game, size = "medium", artworkType = "header", onHide
     setSubmitting(true);
     try {
       await submitFeedback(game.id, "play_later");
-      setIsSaved(true);
-    } catch (_) {
-      setIsSaved(true);
-    }
+    } catch (_) {}
+
+    try {
+      const stored = localStorage.getItem("saved_wishlist_games");
+      const list: Game[] = stored ? JSON.parse(stored) : [];
+      if (!list.some((g) => g.id === game.id)) {
+        list.push(game);
+        localStorage.setItem("saved_wishlist_games", JSON.stringify(list));
+        window.dispatchEvent(new Event("wishlist_updated"));
+      }
+    } catch (_) {}
+
+    setIsSaved(true);
     setSubmitting(false);
   };
 
