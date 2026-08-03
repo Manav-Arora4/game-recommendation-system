@@ -74,10 +74,10 @@ async def get_optional_user(
 
 def get_recommender(request: Request):
     """Get the loaded HybridRecommender from app state."""
-    try:
-        return request.app.state.get_recommender()
-    except RuntimeError:
+    rec = request.app.state.get_recommender()
+    if rec is None:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Recommendation models are still loading. Try again in a moment.",
+            detail="Recommendation engine is warming up. Please try again in 15-20 seconds.",
         )
+    return rec

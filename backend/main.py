@@ -5,8 +5,10 @@ Loads the HybridRecommender once at startup (lifespan context).
 All routes get the recommender via dependency injection.
 """
 
+import asyncio
 import logging
 import sys
+import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -34,19 +36,34 @@ _recommender = None
 
 
 def get_recommender():
-    """Return the loaded HybridRecommender. Raises if not loaded."""
-    if _recommender is None:
-        raise RuntimeError("Recommender not loaded. Is the server starting up?")
+    """Return the loaded HybridRecommender. Returns None while warming up."""
     return _recommender
 
 
 # ─── Lifespan ─────────────────────────────────────────────────────────────────
 
+def _load_recommender_background() -> None:
+    """Run in a daemon thread so the port binds immediately."""
+    global _recommender
+    try:
+        from ml.predict import HybridRecommender
+        rec = HybridRecommender(
+            cf_weight=settings.CF_WEIGHT,
+            cb_weight=settings.CB_WEIGHT,
+            pop_weight=settings.POP_WEIGHT,
+        )
+        rec.load()  # falls back to games_catalog.parquet if pkl files missing
+        _recommender = rec
+        log.info("HybridRecommender ready (background load complete).")
+    except Exception as e:
+        log.error(f"Failed to load HybridRecommender: {e}")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """
-    Load ML models once on startup, release on shutdown.
-    Using lifespan instead of deprecated @app.on_event for FastAPI 0.95+.
+    Load ML models once on startup (in background thread), release on shutdown.
+    Server binds to port immediately; recommender becomes available ~10-30s later.
     """
     global _recommender
 
@@ -56,18 +73,10 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         log.warning(f"Database init warning: {e}")
 
-    log.info("Loading HybridRecommender (with automatic fallback if needed) ...")
-    try:
-        from ml.predict import HybridRecommender
-        _recommender = HybridRecommender(
-            cf_weight=settings.CF_WEIGHT,
-            cb_weight=settings.CB_WEIGHT,
-            pop_weight=settings.POP_WEIGHT,
-        )
-        _recommender.load()  # automatically falls back to games_catalog.parquet if pkl files missing
-        log.info("HybridRecommender ready.")
-    except Exception as e:
-        log.error(f"Failed to load HybridRecommender: {e}")
+    # Launch recommender loading in background thread so port binds immediately
+    log.info("Spawning background thread to load HybridRecommender ...")
+    t = threading.Thread(target=_load_recommender_background, daemon=True)
+    t.start()
 
     yield
 
