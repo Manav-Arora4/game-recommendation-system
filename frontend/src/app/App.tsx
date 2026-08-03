@@ -215,8 +215,8 @@ export default function App() {
                     key={item}
                     onClick={() => {
                       setActiveNav(item);
-                      if (item === "For You" && recOffset !== 0) {
-                        loadRecs(false, 0); // Always start at Batch 1 when clicking For You
+                      if (item === "For You") {
+                        loadRecs(false, 0); // Always reset to Batch 1 when clicking For You
                       }
                     }}
                     className={`flex items-center gap-1.5 px-3 py-2 rounded transition-colors relative ${

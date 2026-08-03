@@ -156,13 +156,15 @@ export function FeaturedCarousel({ games }: FeaturedCarouselProps) {
 
           {/* Actions */}
           <div className="flex items-center gap-3">
-            <button
-              onClick={() => window.open(`https://store.steampowered.com/app/${game.id}`, "_blank")}
-              className="bg-blue-600 hover:bg-blue-700 px-6 py-3 rounded flex items-center gap-2 transition-colors text-sm font-medium"
+            <a
+              href={`https://store.steampowered.com/app/${game.id}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="bg-blue-600 hover:bg-blue-700 px-6 py-3 rounded flex items-center gap-2 transition-colors text-sm font-medium text-white no-underline"
             >
               <Info className="w-5 h-5" />
               View on Steam
-            </button>
+            </a>
             <button
               onClick={() => {
                 try {

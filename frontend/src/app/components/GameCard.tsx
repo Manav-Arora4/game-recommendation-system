@@ -109,13 +109,15 @@ export function GameCard({ game, size = "medium", artworkType = "header", onHide
         )}
       </div>
       <div className="opacity-0 group-hover:opacity-100 transition-opacity p-3 pt-0 flex gap-2">
-        <button
-          onClick={() => window.open(`https://store.steampowered.com/app/${game.id}`, "_blank")}
-          className="flex-1 bg-blue-600 hover:bg-blue-700 py-2 rounded flex items-center justify-center gap-1 transition-colors text-sm font-medium"
+        <a
+          href={`https://store.steampowered.com/app/${game.id}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex-1 bg-blue-600 hover:bg-blue-700 py-2 rounded flex items-center justify-center gap-1 transition-colors text-sm font-medium text-white no-underline"
         >
           <Info className="w-4 h-4" />
           View on Steam
-        </button>
+        </a>
         <button
           onClick={handleSave}
           className={`p-2 rounded transition-colors ${
