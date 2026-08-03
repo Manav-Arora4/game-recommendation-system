@@ -15,10 +15,11 @@ settings = get_settings()
 db_url = settings.DATABASE_URL or "sqlite+aiosqlite:///./steam_recommender.db"
 
 # Format PostgreSQL connection string for asyncpg driver
-if db_url.startswith("postgresql://"):
+if db_url.startswith("postgresql://") or db_url.startswith("postgres://"):
     db_url = db_url.replace("postgresql://", "postgresql+asyncpg://", 1)
-elif db_url.startswith("postgres://"):
     db_url = db_url.replace("postgres://", "postgresql+asyncpg://", 1)
+    if "sslmode=" in db_url:
+        db_url = db_url.replace("sslmode=require", "ssl=require").replace("sslmode=prefer", "ssl=prefer").replace("sslmode=disable", "ssl=disable")
 
 engine = create_async_engine(
     db_url,
@@ -40,6 +41,12 @@ class Base(DeclarativeBase):
 async def init_db():
     """Create all database tables on startup and add missing columns."""
     async with engine.begin() as conn:
+        try:
+            from sqlalchemy import text
+            await conn.execute(text("CREATE EXTENSION IF NOT EXISTS pg_trgm;"))
+        except Exception:
+            pass
+
         await conn.run_sync(Base.metadata.create_all)
         try:
             from sqlalchemy import text

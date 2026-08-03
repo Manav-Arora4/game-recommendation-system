@@ -104,9 +104,7 @@ Recommendation btw — AI-powered Steam game recommendation platform.
 
     # CORS — allow frontend
     origins = settings.cors_origins_list
-    allow_creds = True
-    if "*" in origins:
-        allow_creds = False
+    allow_creds = "*" not in origins
 
     app.add_middleware(
         CORSMiddleware,
