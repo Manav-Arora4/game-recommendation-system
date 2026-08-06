@@ -164,6 +164,11 @@ export function OnboardingPanel({ onComplete }: OnboardingPanelProps) {
               {connecting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4 text-yellow-300" />}
               🎮 Try Demo Account (Instant Access)
             </button>
+
+            {/* Explanatory Note for Recruiters & Guests */}
+            <p className="text-xs text-purple-300/90 bg-purple-950/40 border border-purple-500/30 rounded-lg p-3 text-center leading-relaxed">
+              <span className="font-semibold text-purple-200">💡 Recruiter / Guest Note:</span> Don&apos;t have a Steam account? Click the demo button above to instantly explore all personalized ML recommendations, interactive insights, and library features with a pre-configured profile!
+            </p>
           </div>
         </div>
 
