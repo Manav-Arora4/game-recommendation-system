@@ -28,7 +28,7 @@ const discoverCategories = [
 type NavItem = "Home" | "For You" | "Discover" | "Wishlist" | "Library" | "Insights";
 
 export default function App() {
-  const [isFirstTimeUser, setIsFirstTimeUser] = useState(false);
+  const [isFirstTimeUser, setIsFirstTimeUser] = useState(() => !localStorage.getItem("steam_jwt_token"));
   const [activeNav, setActiveNav] = useState<NavItem>("Home");
   const [selectedTag, setSelectedTag] = useState<string>("");
   const [liveRecs, setLiveRecs] = useState<Game[]>([]);
@@ -40,11 +40,6 @@ export default function App() {
   const [loginError, setLoginError] = useState<string | null>(null);
   const [recOffset, setRecOffset] = useState(0);
   const [wishlistCount, setWishlistCount] = useState(0);
-
-  // Privacy Policy Acceptance State
-  const [isPrivacyAccepted, setIsPrivacyAccepted] = useState<boolean>(() => {
-    return localStorage.getItem("privacy_policy_accepted_v1") === "true";
-  });
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
 
   const updateWishlistCount = () => {
@@ -175,17 +170,6 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#0e1015] text-white relative">
-      {/* Mandatory Privacy Policy Modal on site entry */}
-      {!isPrivacyAccepted && (
-        <PrivacyPolicyModal
-          isOpen={true}
-          onAccept={() => {
-            localStorage.setItem("privacy_policy_accepted_v1", "true");
-            setIsPrivacyAccepted(true);
-          }}
-        />
-      )}
-
       {/* Read-Only Privacy Policy Modal when clicked from footer */}
       {showPrivacyModal && (
         <PrivacyPolicyModal

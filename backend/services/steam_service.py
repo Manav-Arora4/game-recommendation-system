@@ -128,6 +128,11 @@ async def resolve_steam_id(raw_input: str) -> Optional[str]:
     raw = raw_input.strip().rstrip("/")
     log.info(f"resolve_steam_id called with: '{raw}'")
 
+    # Map demo / recruiter keywords to valid demo Steam ID
+    if raw.lower() in ("demo", "demo_user", "recruiter", "guest"):
+        log.info("Demo user requested — mapping to demo Steam ID 76561198028113470")
+        return "76561198028113470"
+
     # Extract from profile URL with numeric ID
     numeric_match = re.search(r"steamcommunity\.com/profiles/(\d{17})", raw)
     if numeric_match:
