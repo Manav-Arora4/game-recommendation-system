@@ -1,4 +1,12 @@
-# 🎮 Steam Game Recommendation System
+# 🎮 Steam Game Recommendation System (Recommendation btw)
+
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Vercel-blue?style=for-the-badge&logo=vercel)](https://recommendation-btw-sand.vercel.app)
+[![FastAPI](https://img.shields.io/badge/FastAPI-005571?style=for-the-badge&logo=fastapi)](https://fastapi.tiangolo.com)
+[![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)](https://reactjs.org/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-316192?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![Steam](https://img.shields.io/badge/Steam_API-1b2838?style=for-the-badge&logo=steam&logoColor=white)](https://steamcommunity.com/dev)
+
+> 🌐 **Live Website:** [https://recommendation-btw-sand.vercel.app/](https://recommendation-btw-sand.vercel.app/)  
 
 Production-quality full-stack Steam Game Recommendation System powered by a hybrid machine learning recommender engine (Collaborative Filtering + Content-Based FAISS Embeddings + Playtime Confidence Weighting + Popularity Ranking).
 
@@ -6,13 +14,13 @@ Production-quality full-stack Steam Game Recommendation System powered by a hybr
 
 ## 🌟 Features
 
-- **Steam OpenID Authentication**: One-click login with your Steam account via official Steam OpenID 2.0 protocol.
+- **Live Demo & Recruiter Access**: One-click **Demo Account** access for instant testing of all personalized recommendations without needing a Steam account.
+- **Steam OpenID & ID Connect**: Login via official Steam OpenID 2.0 or connect any Steam ID / Vanity handle directly.
 - **Automatic Library & Playtime Sync**: Fetches owned games, playtime history, and recent activity via Steam Web API.
 - **Hybrid Recommendation Engine**: Combines 4 distinct recommendation signals into a single weighted score with Maximal Marginal Relevance (MMR) diversity re-ranking.
 - **Explainable Recommendations**: Every recommendation includes human-readable explanations (*"Because you played Elden Ring"*, *"Matches your interest in Action/RPG games"*).
-- **Interactive User Feedback**: Allows users to mark games as **Like**, **Dislike**, **Already Own**, **Not Interested**, or **Save for Later**, stored in PostgreSQL for future training runs.
-- **Catalog Search & Filtering**: Full-text title search with tag filters (441 unique Steam tags), rating filters, and price ranges.
-- **Production-Ready & Free-Tier Deployable**: Optimized memory footprint (<512 MB RAM at runtime) designed for deployment on **Vercel** (Frontend), **Render** (Backend), **Neon** (PostgreSQL), and **Upstash** (Redis).
+- **Interactive User Feedback & Wishlist**: Allows users to bookmark games, view insights, and browse catalog recommendations.
+- **Catalog Search & Filtering**: Full-text title search with tag filters (441 unique Steam tags), rating filters, and price ranges across 50,000+ games.
 
 ---
 
@@ -20,7 +28,7 @@ Production-quality full-stack Steam Game Recommendation System powered by a hybr
 
 ```mermaid
 flowchart TD
-    User([Steam User]) -->|1. Steam OpenID Login| Frontend[Next.js Frontend / Vercel]
+    User([Steam User / Recruiter Demo]) -->|1. Steam OpenID or Connect ID| Frontend[React + TypeScript Frontend / Vercel]
     Frontend -->|2. JWT Bearer Token| Backend[FastAPI Backend / Render]
     
     subgraph Backend Services
@@ -37,7 +45,7 @@ flowchart TD
     end
     
     Engine -->|Enriched Recs + Explanations| Backend
-    Backend -->|JSON Response < 200ms| Frontend
+    Backend -->|JSON Response < 50ms| Frontend
 ```
 
 ---
@@ -97,60 +105,20 @@ All models are evaluated under a **strict leak-free 5-fold cross-validation prot
 
 ---
 
-## 🚀 Deployment Guide (Free Tier)
+## 💻 Local Development Setup
 
-This application is designed to be hosted 100% free across:
-- **Frontend**: Vercel (Hobby)
-- **Backend**: Render Free Web Service (512 MB RAM)
-- **Database**: Neon Serverless PostgreSQL
-- **Cache**: Upstash Redis (Free)
-
-### 1. Neon Database Setup
-1. Create a free account at [neon.tech](https://neon.tech).
-2. Create a new PostgreSQL database named `steam_recommender`.
-3. Copy the Connection String (`postgresql://user:password@ep-xxxx.us-east-2.aws.neon.tech/steam_recommender?sslmode=require`).
-
-### 2. Steam Web API Key
-1. Obtain an API key from [steamcommunity.com/dev/apikey](https://steamcommunity.com/dev/apikey).
-
-### 3. Render Deployment (Backend)
-1. Push code to GitHub.
-2. Log in to [render.com](https://render.com) and create a **Web Service** linked to your repo.
-3. Set build settings:
-   - **Environment**: Python 3
-   - **Build Command**: `pip install -r requirements.txt`
-   - **Start Command**: `uvicorn backend.main:app --host 0.0.0.0 --port $PORT`
-4. Set Environment Variables on Render:
-   ```env
-   DATABASE_URL=postgresql+asyncpg://user:pass@ep-xxxx.neon.tech/steam_recommender?sslmode=require
-   STEAM_API_KEY=your_steam_key
-   STEAM_REALM=https://your-frontend.vercel.app
-   JWT_SECRET_KEY=your_random_secret_string
-   CORS_ORIGINS=https://your-frontend.vercel.app
-   ```
-
-### 4. Vercel Deployment (Frontend)
-1. Create a free account at [vercel.com](https://vercel.com).
-2. Import your GitHub repository.
-3. Set Environment Variables on Vercel:
-   ```env
-   NEXT_PUBLIC_API_URL=https://your-backend.onrender.com
-   ```
-
-### 5. Run Locally (Development)
-
-#### Prerequisites
+### Prerequisites
 - Python 3.10+
 - Node.js 18+
-- The raw dataset files in `data/` (download from [Kaggle: Steam Games Dataset](https://www.kaggle.com/datasets/antonkozyriev/game-recommendations-on-steam))
+- Raw dataset files in `data/` ([Kaggle: Steam Games Dataset](https://www.kaggle.com/datasets/antonkozyriev/game-recommendations-on-steam))
 
-#### Step 1 — Clone the repo
+### Step 1 — Clone the Repository
 ```bash
 git clone https://github.com/Manav-Arora4/game-recommendation-system.git
 cd game-recommendation-system
 ```
 
-#### Step 2 — Set up Python environment & install dependencies
+### Step 2 — Set up Python Backend & Dependencies
 ```bash
 python -m venv venv
 
@@ -164,49 +132,30 @@ pip install -r backend/requirements.txt
 pip install -r ml/requirements.txt
 ```
 
-#### Step 3 — Configure environment variables
-Copy the example file and fill in your values:
+### Step 3 — Environment Variables
+Copy the example environment configuration:
 ```bash
 cp .env.example .env
 ```
-Minimum required values for local dev:
+Key configuration values:
 ```env
-JWT_SECRET_KEY=any-random-secret-string
-# Optional — without this the app falls back to the dataset matrix
-STEAM_API_KEY=your_steam_api_key
+JWT_SECRET_KEY=your-random-secret-string
+STEAM_API_KEY=your_steam_api_key  # Optional: enables real-time Steam sync
 ```
 
-#### Step 4 — Train the ML models (one-time, ~10–20 min)
-```bash
-python ml/preprocessing.py   # Build feature matrices from data/
-python ml/train_hybrid.py    # Train LightFM + FAISS index
-```
-Trained artifacts are saved to `models/`.
-
-#### Step 5 — Start the backend
+### Step 4 — Start Backend
 ```bash
 python -m uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
 ```
-API docs available at: `http://localhost:8000/docs`
+API docs are available at: `http://localhost:8000/docs`
 
-#### Step 6 — Start the frontend
+### Step 5 — Start Frontend
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
-App available at: `http://localhost:5173`
-
-#### Step 7 — Log in & test recommendations
-1. Open `http://localhost:5173` in your browser.
-2. Click **Connect Steam Account** and enter your **Steam ID** (e.g. `76561198028113470`) or vanity URL username.
-3. Click **Sync Steam Library** on the Library tab.
-4. Navigate to **For You** to see live ML recommendations.
-
-#### Run tests
-```bash
-python -m pytest tests/ -v
-```
+Application will be available at: `http://localhost:5173`
 
 ---
 
