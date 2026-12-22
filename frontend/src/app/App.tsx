@@ -11,6 +11,7 @@ import { SearchCatalog } from "./components/SearchCatalog";
 import { SteamLibraryView } from "./components/SteamLibraryView";
 import { PrivacyPolicyModal } from "./components/PrivacyPolicyModal";
 import { WishlistView } from "./components/WishlistView";
+import { WakeUpBanner } from "./components/WakeUpBanner";
 import { useState, useEffect } from "react";
 import { fetchRecommendations, fetchUserProfile, syncLibrary, searchGames } from "./services/api";
 
@@ -170,6 +171,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#0e1015] text-white relative">
+      <WakeUpBanner />
       {/* Read-Only Privacy Policy Modal when clicked from footer */}
       {showPrivacyModal && (
         <PrivacyPolicyModal
