@@ -187,14 +187,13 @@ class PopularityConfig:
 @dataclass
 class HybridConfig:
     """
-    Hybrid score weights — optimal ablation stage (Collaborative + Content).
-
-    Final score = 0.65 * CF + 0.35 * CB + 0.00 * Popularity
-    Achieves peak out-of-sample HitRate@20 = 17.8%, Recall@20 = 6.3%, NDCG@20 = 0.0404
+    Hybrid score weights, used when the player-based table knows something about
+    the library. "cf" is that table, "cb" is description and tag similarity.
+    Measured with scripts/evaluate.py.
     """
-    cf_weight: float = 0.65
-    cb_weight: float = 0.35
-    pop_weight: float = 0.00
+    cf_weight: float = 0.3
+    cb_weight: float = 0.1
+    pop_weight: float = 0.6
     top_n: int = 20
     diversity_factor: float = 0.15    # MMR lambda = 1 - diversity_factor
 

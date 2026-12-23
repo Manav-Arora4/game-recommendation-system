@@ -185,5 +185,6 @@ class SystemStats(BaseModel):
     unique_tags: int
     newest_release: Optional[str]
     uses_player_data: bool
+    player_weight: float
     content_weight: float
     popularity_weight: float

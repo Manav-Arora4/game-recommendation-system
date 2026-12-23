@@ -8,6 +8,7 @@ import fnmatch
 import sys
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
@@ -53,9 +54,9 @@ class FakeRedis:
 
 
 def test_invalidation_clears_every_page_of_one_user_only():
-    redis = FakeRedis({"recs:v1:1:off:0", "recs:v1:1:off:20", "recs:v1:12:off:0"})
+    redis = FakeRedis({"recs:v2:1:off:0", "recs:v2:1:off:20", "recs:v2:12:off:0"})
     asyncio.run(cache_delete_recs("1", redis))
-    assert redis.keys == {"recs:v1:12:off:0"}
+    assert redis.keys == {"recs:v2:12:off:0"}
 
 
 # ─── Login ────────────────────────────────────────────────────────────────────
@@ -267,3 +268,18 @@ def test_sign_in_returns_to_the_site_when_frontend_url_is_missing(monkeypatch):
     assert auth._frontend_url() == auth.LIVE_SITE
     monkeypatch.setattr(auth.settings, "STEAM_REALM", "http://localhost:3000/")
     assert auth._frontend_url() == "http://localhost:3000"
+
+
+def test_player_table_finds_games_liked_together(tmp_path):
+    from scipy import sparse
+
+    from ml.neighbors import Neighbors, build_table, save_table
+
+    # Five people like games 0 and 1; five others like game 2
+    liked = sparse.csr_matrix([[1, 1, 0]] * 5 + [[0, 0, 1]] * 5)
+    save_table(np.array([10, 20, 30]), *build_table(liked, top_k=2), path=tmp_path / "n.npz")
+    table = Neighbors(tmp_path / "n.npz")
+
+    assert list(table.scores_for([(10, 5.0)])) == [20]
+    assert table.strongest_source(20, [(30, 100.0), (10, 1.0)]) == 10
+    assert table.scores_for([(999, 5.0)]) == {}
