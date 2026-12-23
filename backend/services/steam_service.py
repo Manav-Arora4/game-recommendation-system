@@ -40,7 +40,8 @@ def build_steam_login_url(return_url: str) -> str:
         "openid.ns": "http://specs.openid.net/auth/2.0",
         "openid.mode": "checkid_setup",
         "openid.return_to": return_url,
-        "openid.realm": settings.STEAM_REALM,
+        # Steam requires return_to to be inside the realm, so take it from the callback itself
+        "openid.realm": "{0.scheme}://{0.netloc}".format(urllib.parse.urlsplit(return_url)),
         "openid.identity": "http://specs.openid.net/auth/2.0/identifier_select",
         "openid.claimed_id": "http://specs.openid.net/auth/2.0/identifier_select",
     }

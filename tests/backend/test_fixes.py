@@ -167,3 +167,22 @@ def test_published_jwt_secrets_are_replaced(monkeypatch):
         assert len(get_settings().JWT_SECRET_KEY) == 64
     finally:
         get_settings.cache_clear()
+
+
+def test_steam_checks_the_backend_and_returns_to_the_website(client, monkeypatch):
+    async def verified(params, return_to):
+        return VICTIM
+
+    async def summary(steam_id):
+        return {}
+
+    monkeypatch.setattr(auth, "verify_steam_openid", verified)
+    monkeypatch.setattr(auth, "get_player_summary", summary)
+    monkeypatch.setattr(auth.settings, "BACKEND_URL", "https://api.example.com")
+    monkeypatch.setattr(auth.settings, "FRONTEND_URL", "https://site.example.com/")
+
+    login = client.get("/auth/steam/login").json()["url"]
+    assert "openid.realm=https%3A%2F%2Fapi.example.com&" in login
+
+    callback = client.get("/auth/steam/callback", follow_redirects=False)
+    assert callback.headers["location"].startswith("https://site.example.com/#token=")

@@ -63,6 +63,10 @@ class Settings(BaseSettings):
     BACKEND_URL: Optional[str] = None
     RENDER_EXTERNAL_URL: Optional[str] = None
 
+    # Website people are sent back to after Steam sign-in.
+    # Falls back to STEAM_REALM, which used to serve this purpose.
+    FRONTEND_URL: Optional[str] = None
+
     # ─── Steam ────────────────────────────────────────────────────────────────
     STEAM_API_KEY: Optional[str] = None   # Optional: degrades gracefully if missing
     STEAM_REALM: str = "http://localhost:3000"
