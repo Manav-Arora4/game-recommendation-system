@@ -1,6 +1,6 @@
 import {
   Search, User, Library, Sparkles, Home, BarChart2, ChevronRight, ChevronLeft,
-  AlertCircle, ShieldCheck, Heart, LogOut, Gamepad2, RefreshCw, Lightbulb,
+  AlertCircle, ShieldCheck, Heart, LogOut, Gamepad2, RefreshCw,
 } from "lucide-react";
 import { GameCard, Game } from "./components/GameCard";
 import { HomeView } from "./components/HomeView";
@@ -302,23 +302,6 @@ export default function App() {
                 </div>
               )}
               <OnboardingPanel onComplete={handleLoginComplete} />
-              <ul className="mt-10 grid gap-4 md:grid-cols-3">
-                {[
-                  { Icon: Library, title: "Sync your library", desc: "Your games and playtime become a taste profile." },
-                  { Icon: Sparkles, title: "Get new games", desc: "Picks are matched to what you actually play." },
-                  { Icon: Lightbulb, title: "See why", desc: "Every recommendation comes with a reason." },
-                ].map(({ Icon, title, desc }) => (
-                  <li key={title} className="flex items-start gap-4 rounded-2xl bg-surface p-5">
-                    <span className="grid place-items-center w-11 h-11 shrink-0 rounded-xl bg-raised">
-                      <Icon className="w-5 h-5 text-brand-bright" />
-                    </span>
-                    <div>
-                      <h2 className="text-base font-bold">{title}</h2>
-                      <p className="text-sm text-dim">{desc}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
             </div>
           ) : (
             <main>
