@@ -46,7 +46,7 @@ export function PrivacyPolicyModal({ isOpen, onAccept, isReadOnly = false, onClo
             </h3>
             <p>Welcome to <strong className="text-white">Recommendation btw</strong>.</p>
             <p>
-              <strong className="text-white">Recommendation btw</strong> is an AI-powered Steam game recommendation platform that helps you discover games you'll enjoy based on your Steam library, play history, and gaming preferences. This Privacy Policy explains what information we collect, how we use it, and the choices you have regarding your data.
+              <strong className="text-white">Recommendation btw</strong> is a machine learning Steam game recommendation platform that helps you discover games you'll enjoy based on your Steam library, play history, and gaming preferences. This Privacy Policy explains what information we collect, how we use it, and the choices you have regarding your data.
             </p>
             <p className="text-blue-400 font-medium bg-blue-950/40 border border-blue-800/40 p-3 rounded-lg">
               By using Recommendation btw, you agree to this Privacy Policy.

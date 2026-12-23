@@ -32,7 +32,7 @@ Games Owned: ${totalGames} | Playtime: ${totalHours} hrs
 Primary Preference: ${topGenre}
 Most Played: ${mostPlayed}
 
-Discover AI-powered recommendations tailored to your Steam library!`;
+Discover machine learning recommendations tailored to your Steam library!`;
 
   const handleCopy = () => {
     navigator.clipboard.writeText(shareText);
@@ -73,7 +73,7 @@ Discover AI-powered recommendations tailored to your Steam library!`;
                 <div>
                   <h3 className="font-bold text-lg text-white">{username}</h3>
                   <div className="flex items-center gap-1.5 text-xs text-blue-400">
-                    <Sparkles className="w-3.5 h-3.5" /> AI Recommendation Profile
+                    <Sparkles className="w-3.5 h-3.5" /> ML Recommendation Profile
                   </div>
                 </div>
               </div>

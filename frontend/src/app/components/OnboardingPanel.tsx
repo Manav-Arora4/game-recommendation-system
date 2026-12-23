@@ -100,7 +100,7 @@ export function OnboardingPanel({ onComplete }: OnboardingPanelProps) {
             ))}
           </motion.h1>
           <p className="mt-4 max-w-md text-base text-white/85">
-            Recommendations from your Steam library and playtime, each with the reason it was picked.
+            Machine learning compares games by their descriptions and tags, then matches them to your Steam library and playtime.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
             <button

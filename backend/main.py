@@ -91,7 +91,7 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title="Recommendation btw API",
         description="""
-Recommendation btw — AI-powered Steam game recommendation platform.
+Recommendation btw — Machine learning Steam game recommendation platform.
         """,
         version="1.0.0",
         docs_url="/docs",

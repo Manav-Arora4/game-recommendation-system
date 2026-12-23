@@ -49,7 +49,7 @@ export function InsightsDashboard() {
     <div className="max-w-6xl mx-auto px-2 py-4 space-y-6">
       <h1 className="flex items-center gap-3 text-3xl font-bold">
         <BarChart2 className="w-8 h-8 text-blue-400" />
-        How recommendations work
+        How the machine learning works
       </h1>
 
       <motion.ul variants={stagger} initial="hidden" animate="show" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
