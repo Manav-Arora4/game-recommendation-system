@@ -151,7 +151,7 @@ class ExplanationGenerator:
         "Matches your interest in {tag1} games",
         "More {tag1}, like {seed}",
         "Same mechanics and genre as {seed}",
-        "A {tag1} pick close to {seed}",
+        "Close to {seed} in its {tag1} play",
     ]
 
     # Popularity-based templates

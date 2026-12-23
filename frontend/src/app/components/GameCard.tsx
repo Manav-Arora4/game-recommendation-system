@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Star, Bookmark, Info, CheckCircle, Check } from "lucide-react";
+import { Star, Bookmark, Info, CheckCircle, Check, ThumbsUp, EyeOff } from "lucide-react";
 import { SteamImage } from "./SteamImage";
 import { trackMouse } from "./fx";
 import { submitFeedback } from "../services/api";
@@ -23,6 +23,7 @@ interface GameCardProps {
   size?: "small" | "medium";
   artworkType?: "header" | "capsule" | "library" | "hero";
   onHide?: (appId: number) => void;
+  onMoreLike?: (appId: number) => void;
 }
 
 const confidenceColor = {
@@ -31,7 +32,7 @@ const confidenceColor = {
   Low: "text-gray-400",
 };
 
-export function GameCard({ game, size = "medium", artworkType = "header", onHide }: GameCardProps) {
+export function GameCard({ game, size = "medium", artworkType = "header", onHide, onMoreLike }: GameCardProps) {
   const [isSaved, setIsSaved] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -111,7 +112,30 @@ export function GameCard({ game, size = "medium", artworkType = "header", onHide
           <p className="text-xs text-gray-500 mt-1 truncate">{game.reasonRecommended}</p>
         )}
       </div>
-      <div className="opacity-0 group-hover:opacity-100 transition-opacity p-3 pt-0 flex gap-2">
+      {/* Always visible: touch screens have no hover */}
+      {(onMoreLike || onHide) && (
+        <div className="flex gap-2 px-3 pb-2">
+          {onMoreLike && (
+            <button
+              onClick={() => onMoreLike(game.id)}
+              aria-label={`More games like ${game.title}`}
+              className="flex-1 flex items-center justify-center gap-1.5 rounded-full bg-raised hover:bg-line py-1.5 text-xs font-bold"
+            >
+              <ThumbsUp className="w-3.5 h-3.5" /> More like this
+            </button>
+          )}
+          {onHide && (
+            <button
+              onClick={() => onHide(game.id)}
+              aria-label={`Not interested in ${game.title}`}
+              className="flex-1 flex items-center justify-center gap-1.5 rounded-full bg-raised hover:bg-line py-1.5 text-xs font-bold text-dim hover:text-white"
+            >
+              <EyeOff className="w-3.5 h-3.5" /> Not interested
+            </button>
+          )}
+        </div>
+      )}
+      <div className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity p-3 pt-0 flex gap-2">
         <a
           href={`https://store.steampowered.com/app/${game.id}`}
           target="_blank"

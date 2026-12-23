@@ -14,7 +14,7 @@ import { WakeUpBanner } from "./components/WakeUpBanner";
 import { CardSkeletons, ScrollProgress, rise, stagger } from "./components/fx";
 import { MotionConfig, motion } from "motion/react";
 import { useState, useEffect, lazy, Suspense } from "react";
-import { fetchRecommendations, fetchUserProfile, syncLibrary, fetchTopToday } from "./services/api";
+import { fetchRecommendations, fetchUserProfile, syncLibrary, fetchTopToday, submitFeedback } from "./services/api";
 
 // The chart library is large, so it only loads with this screen
 const InsightsDashboard = lazy(() => import("./components/InsightsDashboard").then((m) => ({ default: m.InsightsDashboard })));
@@ -183,6 +183,28 @@ export default function App() {
     { item: "Wishlist" as NavItem, Icon: Heart },
   ];
   const batch = Math.floor(recOffset / 20) + 1;
+
+  const [feedbackNote, setFeedbackNote] = useState("");
+
+  const hideGame = (appId: number) => {
+    const before = liveRecs;
+    setLiveRecs(before.filter((g) => g.id !== appId));
+    submitFeedback(appId, "not_interested")
+      .then(() => setFeedbackNote("Hidden. It will not be recommended again."))
+      .catch(() => {
+        setLiveRecs(before);
+        setFeedbackNote("That could not be saved. Try again.");
+      });
+  };
+
+  const moreLike = (appId: number) => {
+    submitFeedback(appId, "like")
+      .then(() => {
+        setFeedbackNote("Added to your favourites. Your picks have been updated.");
+        loadRecs(true, 0);
+      })
+      .catch(() => setFeedbackNote("That could not be saved. Try again."));
+  };
 
   return (
     <MotionConfig reducedMotion="user">
@@ -378,6 +400,8 @@ export default function App() {
                     </div>
                   </div>
 
+                  <p role="status" className="mb-3 text-sm text-dim empty:hidden">{feedbackNote}</p>
+
                   {recsLoading || isSyncing ? (
                     <CardSkeletons />
                   ) : liveRecs.length === 0 ? (
@@ -397,7 +421,7 @@ export default function App() {
                     >
                       {liveRecs.map((game) => (
                         <motion.div key={game.id} variants={rise}>
-                          <GameCard game={game} />
+                          <GameCard game={game} onHide={hideGame} onMoreLike={moreLike} />
                         </motion.div>
                       ))}
                     </motion.div>

@@ -226,6 +226,7 @@ export async function submitFeedback(appId: number, feedbackType: "like" | "disl
     },
     body: JSON.stringify({ app_id: appId, feedback_type: feedbackType }),
   });
+  if (!res.ok) throw new Error("Failed to save feedback");
   return res.json();
 }
 
