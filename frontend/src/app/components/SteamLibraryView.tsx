@@ -1,3 +1,4 @@
+import { NumberTicker, trackMouse } from "./fx";
 import React, { useEffect, useState } from "react";
 import { Library, Clock, RefreshCw, Search, Trophy, Play, Star, CheckCircle, AlertCircle, Share2, ChevronLeft, ChevronRight } from "lucide-react";
 import { fetchUserLibrary, fetchUserStats, syncLibrary, fetchUserProfile } from "../services/api";
@@ -136,7 +137,7 @@ export function SteamLibraryView() {
         <div className="bg-surface border border-raised p-5 rounded-lg">
           <div className="text-xs text-gray-400 mb-1">GAMES OWNED</div>
           <div className="text-2xl font-bold text-white">
-            {stats?.total_games_owned || library.length}
+            <NumberTicker value={stats?.total_games_owned || library.length} />
           </div>
           <div className="text-xs text-gray-400 mt-1">Synced to Taste Profile</div>
         </div>
@@ -144,9 +145,10 @@ export function SteamLibraryView() {
         <div className="bg-surface border border-raised p-5 rounded-lg">
           <div className="text-xs text-gray-400 mb-1">TOTAL PLAYTIME</div>
           <div className="text-2xl font-bold text-blue-400">
-            {stats?.total_playtime_hours
-              ? `${stats.total_playtime_hours} hrs`
-              : `${Math.round(library.reduce((acc, g) => acc + (g.playtime_forever || 0), 0) / 60)} hrs`}
+            <NumberTicker
+              value={stats?.total_playtime_hours || Math.round(library.reduce((acc, g) => acc + (g.playtime_forever || 0), 0) / 60)}
+              suffix=" hrs"
+            />
           </div>
           <div className="text-xs text-gray-400 mt-1">Across all games</div>
         </div>
@@ -201,7 +203,8 @@ export function SteamLibraryView() {
             {paginatedGames.map((game) => (
               <div
                 key={game.app_id}
-                className="bg-surface border border-raised rounded overflow-hidden group hover:border-blue-500/40 transition-colors"
+                onMouseMove={trackMouse}
+                className="spotlight bg-surface border border-raised rounded-2xl overflow-hidden group transition-transform hover:-translate-y-1"
               >
                 <div className="relative h-44 overflow-hidden">
                   <SteamImage

@@ -1,8 +1,10 @@
 import { useState, useEffect } from "react";
-import { ChevronLeft, ChevronRight, ExternalLink, Heart, Flame, Loader2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, Heart, Loader2 } from "lucide-react";
 import { SteamImage } from "./SteamImage";
 import { Game } from "./GameCard";
 import { isSaved, saveGame } from "../services/wishlist";
+import { motion } from "motion/react";
+import { ProgressRing, rise, stagger } from "./fx";
 
 interface FeaturedCarouselProps {
   games: Game[];
@@ -53,19 +55,19 @@ export function FeaturedCarousel({ games, loading }: FeaturedCarouselProps) {
       onMouseLeave={() => setPaused(false)}
     >
       <SteamImage
-        key={game.id}
+        key={`art-${game.id}`}
         appId={game.id}
         artworkType="hero"
         alt=""
         loading="eager"
-        className="absolute inset-0 w-full h-full object-cover"
+        className="slow-zoom absolute inset-0 w-full h-full object-cover"
       />
       <div className="absolute inset-0 bg-gradient-to-r from-ink/85 via-ink/35 to-transparent" />
       <div className="absolute inset-0 bg-gradient-to-t from-ink/70 via-transparent to-transparent" />
 
       {game.matchPercent !== undefined && (
-        <span className="absolute top-4 left-4 flex items-center gap-1.5 rounded-full bg-brand px-3 py-1 text-xs font-bold">
-          <Flame className="w-3.5 h-3.5" /> {game.matchPercent}% match
+        <span className="absolute top-4 left-4">
+          <ProgressRing key={game.id} value={game.matchPercent} />
         </span>
       )}
 
@@ -80,8 +82,14 @@ export function FeaturedCarousel({ games, loading }: FeaturedCarouselProps) {
         <Heart className={`w-5 h-5 ${saved ? "fill-heart text-heart" : "text-white"}`} />
       </button>
 
-      <div className="absolute inset-x-0 bottom-0 p-6 sm:p-7 max-w-xl">
-        <div className="flex flex-wrap items-center gap-3 mb-3">
+      <motion.div
+        key={`text-${game.id}`}
+        variants={stagger}
+        initial="hidden"
+        animate="show"
+        className="absolute inset-x-0 bottom-0 p-6 sm:p-7 max-w-xl"
+      >
+        <motion.div variants={rise} className="flex flex-wrap items-center gap-3 mb-3">
           <a
             href={`https://store.steampowered.com/app/${game.id}`}
             target="_blank"
@@ -95,12 +103,12 @@ export function FeaturedCarousel({ games, loading }: FeaturedCarouselProps) {
               {tag}
             </span>
           ))}
-        </div>
-        <h2 className="font-display uppercase text-3xl sm:text-5xl leading-[1.05] line-clamp-2 text-balance">
+        </motion.div>
+        <motion.h2 variants={rise} className="font-display uppercase text-3xl sm:text-5xl leading-[1.05] line-clamp-2 text-balance">
           {game.title}
-        </h2>
-        <p className="mt-2 text-sm text-white/85 line-clamp-2">{game.reasonRecommended}</p>
-      </div>
+        </motion.h2>
+        <motion.p variants={rise} className="mt-2 text-sm text-white/85 line-clamp-2">{game.reasonRecommended}</motion.p>
+      </motion.div>
 
       {slides.length > 1 && (
         <div className="absolute top-[72px] right-4 sm:top-auto sm:bottom-5 sm:right-5 flex gap-2">

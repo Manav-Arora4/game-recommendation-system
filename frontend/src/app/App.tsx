@@ -5,14 +5,18 @@ import {
 import { GameCard, Game } from "./components/GameCard";
 import { HomeView } from "./components/HomeView";
 import { OnboardingPanel } from "./components/OnboardingPanel";
-import { InsightsDashboard } from "./components/InsightsDashboard";
 import { SearchCatalog } from "./components/SearchCatalog";
 import { SteamLibraryView } from "./components/SteamLibraryView";
 import { PrivacyPolicyModal } from "./components/PrivacyPolicyModal";
 import { WishlistView } from "./components/WishlistView";
 import { WakeUpBanner } from "./components/WakeUpBanner";
-import { useState, useEffect } from "react";
+import { CardSkeletons, ScrollProgress, rise, stagger } from "./components/fx";
+import { MotionConfig, motion } from "motion/react";
+import { useState, useEffect, lazy, Suspense } from "react";
 import { fetchRecommendations, fetchUserProfile, syncLibrary, searchGames } from "./services/api";
+
+// The chart library is large, so it only loads with this screen
+const InsightsDashboard = lazy(() => import("./components/InsightsDashboard").then((m) => ({ default: m.InsightsDashboard })));
 
 type NavItem = "Home" | "For You" | "Discover" | "Wishlist" | "Library" | "Insights";
 
@@ -177,7 +181,9 @@ export default function App() {
   const batch = Math.floor(recOffset / 20) + 1;
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="min-h-screen text-white p-3 pb-20 sm:p-5 lg:pb-5">
+      <ScrollProgress />
       <div className="app-backdrop" aria-hidden="true" />
       <WakeUpBanner />
       {showPrivacyModal && (
@@ -203,10 +209,11 @@ export default function App() {
                 aria-current={activeNav === item ? "page" : undefined}
                 title={item}
                 className={`relative grid place-items-center w-11 h-11 rounded-full transition-colors ${
-                  activeNav === item ? "bg-brand" : "text-dim hover:bg-raised hover:text-white"
+                  activeNav === item ? "" : "text-dim hover:bg-raised hover:text-white"
                 }`}
               >
-                <Icon className="w-5 h-5" />
+                {activeNav === item && <motion.span layoutId="rail-pill" className="absolute inset-0 rounded-full bg-brand" />}
+                <Icon className="relative w-5 h-5" />
                 {item === "Wishlist" && wishlistCount > 0 && (
                   <span className="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-heart px-1 text-[10px] font-extrabold text-ink">
                     {wishlistCount}
@@ -253,11 +260,12 @@ export default function App() {
                     key={item}
                     onClick={() => openTab(item)}
                     aria-current={activeNav === item ? "page" : undefined}
-                    className={`rounded-full px-4 sm:px-5 py-2 text-base font-bold transition-colors ${
-                      activeNav === item ? "bg-brand" : "text-dim hover:text-white"
+                    className={`relative rounded-full px-4 sm:px-5 py-2 text-base font-bold transition-colors ${
+                      activeNav === item ? "" : "text-dim hover:text-white"
                     }`}
                   >
-                    {item}
+                    {activeNav === item && <motion.span layoutId="tab-pill" className="absolute inset-0 rounded-full bg-brand" />}
+                    <span className="relative">{item}</span>
                   </button>
                 ))}
               </div>
@@ -283,11 +291,15 @@ export default function App() {
                   </span>
                 </button>
                 {showUserMenu && (
-                  <div className="absolute right-0 z-50 mt-2 w-56 rounded-xl bg-raised p-1.5 shadow-xl shadow-black/50">
+                  <motion.div
+                    initial={{ opacity: 0.2, scale: 0.92, y: -6 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    className="absolute right-0 z-50 mt-2 w-56 origin-top-right rounded-xl bg-raised p-1.5 shadow-xl shadow-black/50"
+                  >
                     <button onClick={signOut} className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-bold hover:bg-line">
                       <LogOut className="w-4 h-4" /> Sign out
                     </button>
-                  </div>
+                  </motion.div>
                 )}
               </div>
             )}
@@ -305,6 +317,12 @@ export default function App() {
             </div>
           ) : (
             <main>
+              <motion.div
+                key={activeNav}
+                initial={{ opacity: 0.15, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+              >
               {isSyncing && (
                 <div role="status" className="mb-4 flex items-center gap-3 rounded-xl bg-surface px-4 py-3 text-sm text-brand-bright">
                   <RefreshCw className="w-4 h-4 animate-spin" /> Syncing your Steam library…
@@ -312,7 +330,9 @@ export default function App() {
               )}
 
               {activeNav === "Insights" ? (
-                <InsightsDashboard />
+                <Suspense fallback={<CardSkeletons count={4} />}>
+                  <InsightsDashboard />
+                </Suspense>
               ) : activeNav === "Library" ? (
                 <SteamLibraryView />
               ) : activeNav === "Wishlist" ? (
@@ -348,7 +368,7 @@ export default function App() {
                   </div>
 
                   {recsLoading || isSyncing ? (
-                    <p className="py-20 text-center text-dim">Finding your games…</p>
+                    <CardSkeletons />
                   ) : liveRecs.length === 0 ? (
                     <div className="py-20 text-center space-y-3">
                       <p className="text-dim">No recommendations yet. Sync your Steam library first.</p>
@@ -357,11 +377,19 @@ export default function App() {
                       </button>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                    <motion.div
+                      key={batch}
+                      variants={stagger}
+                      initial="hidden"
+                      animate="show"
+                      className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"
+                    >
                       {liveRecs.map((game) => (
-                        <GameCard key={game.id} game={game} />
+                        <motion.div key={game.id} variants={rise}>
+                          <GameCard game={game} />
+                        </motion.div>
                       ))}
-                    </div>
+                    </motion.div>
                   )}
                 </section>
               ) : (
@@ -375,6 +403,7 @@ export default function App() {
                   onBrowse={() => openTab("Discover")}
                 />
               )}
+              </motion.div>
             </main>
           )}
 
@@ -387,5 +416,6 @@ export default function App() {
         </div>
       </div>
     </div>
+    </MotionConfig>
   );
 }

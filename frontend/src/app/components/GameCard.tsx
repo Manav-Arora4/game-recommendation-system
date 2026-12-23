@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Star, Bookmark, Info, CheckCircle, Check } from "lucide-react";
 import { SteamImage } from "./SteamImage";
+import { trackMouse } from "./fx";
 import { submitFeedback } from "../services/api";
 
 export interface Game {
@@ -57,7 +58,10 @@ export function GameCard({ game, size = "medium", artworkType = "header", onHide
   };
 
   return (
-    <div className="bg-surface rounded overflow-hidden group cursor-pointer transition-all duration-300 hover:scale-[1.02] hover:shadow-lg hover:shadow-blue-900/20">
+    <div
+      onMouseMove={trackMouse}
+      className="spotlight h-full bg-surface rounded-2xl overflow-hidden group cursor-pointer transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl hover:shadow-black/60"
+    >
       <div className={`relative overflow-hidden ${size === "small" ? "h-32" : "h-48"}`}>
         <SteamImage
           appId={game.id}

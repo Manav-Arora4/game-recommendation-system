@@ -1,6 +1,19 @@
 import React, { useEffect, useState } from "react";
 import { BarChart2, Cpu, Database, CheckCircle, RefreshCw, Zap, Shield, Check } from "lucide-react";
 import { fetchSystemStats } from "../services/api";
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { motion } from "motion/react";
+import { NumberTicker } from "./fx";
+
+// Copied from models/ablation_study_results.json (percent)
+const ABLATION = [
+  { stage: "Popular", top10: 0.4, top20: 1.0 },
+  { stage: "Content", top10: 8.4, top20: 11.4 },
+  { stage: "Collab", top10: 11.6, top20: 16.6 },
+  { stage: "+ Content", top10: 11.4, top20: 17.8 },
+  { stage: "+ Playtime", top10: 11.4, top20: 17.8 },
+  { stage: "Final", top10: 12.0, top20: 17.2 },
+];
 
 export function InsightsDashboard() {
   const [stats, setStats] = useState<any>(null);
@@ -89,7 +102,7 @@ export function InsightsDashboard() {
             <Database className="w-4 h-4 text-blue-400" />
           </div>
           <div className="text-2xl font-bold text-white">
-            {stats?.total_games_in_catalog ? stats.total_games_in_catalog.toLocaleString() : "50,872"}
+            <NumberTicker value={stats?.total_games_in_catalog || 50872} />
           </div>
           <div className="text-xs text-gray-400 mt-1">Unique Steam Games</div>
         </div>
@@ -100,7 +113,7 @@ export function InsightsDashboard() {
             <Zap className="w-4 h-4 text-purple-400" />
           </div>
           <div className="text-2xl font-bold text-white">
-            {stats?.total_interactions ? `${(stats.total_interactions / 1e6).toFixed(2)}M` : "28.65M"}
+            <NumberTicker value={(stats?.total_interactions || 28650000) / 1e6} decimals={2} suffix="M" />
           </div>
           <div className="text-xs text-gray-400 mt-1">Playtime & Review Signals</div>
         </div>
@@ -110,7 +123,9 @@ export function InsightsDashboard() {
             <span>HIT RATE @ 20</span>
             <CheckCircle className="w-4 h-4 text-green-400" />
           </div>
-          <div className="text-2xl font-bold text-green-400">{hitRate20}</div>
+          <div className="text-2xl font-bold text-green-400">
+            <NumberTicker value={parseFloat(hitRate20)} decimals={2} suffix="%" />
+          </div>
           <div className="text-xs text-gray-400 mt-1">Out-of-Sample Holdout</div>
         </div>
 
@@ -145,7 +160,7 @@ export function InsightsDashboard() {
                 <span className="font-mono text-gray-300">{cfPct}%</span>
               </div>
               <div className="w-full bg-raised h-3 rounded-full overflow-hidden">
-                <div className="bg-blue-500 h-full rounded-full transition-all duration-500" style={{ width: `${cfPct}%` }}></div>
+                <motion.div className="bg-blue-500 h-full rounded-full" initial={{ width: 0 }} animate={{ width: `${cfPct}%` }} transition={{ duration: 0.9 }} />
               </div>
             </div>
 
@@ -155,7 +170,7 @@ export function InsightsDashboard() {
                 <span className="font-mono text-gray-300">{cbPct}%</span>
               </div>
               <div className="w-full bg-raised h-3 rounded-full overflow-hidden">
-                <div className="bg-purple-500 h-full rounded-full transition-all duration-500" style={{ width: `${cbPct}%` }}></div>
+                <motion.div className="bg-purple-500 h-full rounded-full" initial={{ width: 0 }} animate={{ width: `${cbPct}%` }} transition={{ duration: 0.9, delay: 0.1 }} />
               </div>
             </div>
 
@@ -165,7 +180,7 @@ export function InsightsDashboard() {
                 <span className="font-mono text-gray-300">{popPct}%</span>
               </div>
               <div className="w-full bg-raised h-3 rounded-full overflow-hidden">
-                <div className="bg-green-500 h-full rounded-full transition-all duration-500" style={{ width: `${popPct}%` }}></div>
+                <motion.div className="bg-green-500 h-full rounded-full" initial={{ width: 0 }} animate={{ width: `${popPct}%` }} transition={{ duration: 0.9, delay: 0.2 }} />
               </div>
             </div>
           </div>
@@ -212,6 +227,29 @@ export function InsightsDashboard() {
               <div className="text-base font-bold text-blue-400 mt-0.5">{coverage}</div>
             </div>
           </div>
+        </div>
+      </div>
+
+      <div className="bg-surface border border-raised p-6 rounded-2xl">
+        <h2 className="text-lg font-semibold">Hit rate by model stage</h2>
+        <p className="text-xs text-gray-400 mb-4">Share of test users with a match in their top 10 and top 20, from the ablation study.</p>
+        <div className="h-64">
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={ABLATION} margin={{ left: -18, right: 8, top: 8 }}>
+              <defs>
+                <linearGradient id="hit" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#54aaf0" stopOpacity={0.45} />
+                  <stop offset="100%" stopColor="#54aaf0" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid stroke="#2c2c32" vertical={false} />
+              <XAxis dataKey="stage" stroke="#9d9ea6" fontSize={12} tickLine={false} />
+              <YAxis stroke="#9d9ea6" fontSize={12} tickLine={false} axisLine={false} unit="%" />
+              <Tooltip contentStyle={{ background: "#1e1e22", border: 0, borderRadius: 12 }} formatter={(v: number) => `${v}%`} />
+              <Area type="monotone" dataKey="top20" name="Top 20" stroke="#54aaf0" strokeWidth={2.5} fill="url(#hit)" />
+              <Area type="monotone" dataKey="top10" name="Top 10" stroke="#ff4d6d" strokeWidth={2.5} fill="none" />
+            </AreaChart>
+          </ResponsiveContainer>
         </div>
       </div>
     </div>

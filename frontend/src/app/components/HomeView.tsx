@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { motion } from "motion/react";
+import { rise, stagger, trackMouse } from "./fx";
 import { ArrowRight, ExternalLink, Heart } from "lucide-react";
 import { FeaturedCarousel } from "./FeaturedCarousel";
 import { SteamImage } from "./SteamImage";
@@ -32,7 +34,12 @@ function PanelHeading({ title, action, onClick }: { title: string; action: strin
 function Poster({ game }: { game: Game }) {
   const [saved, setSaved] = useState(() => isSaved(game.id));
   return (
-    <li className="group relative aspect-[3/4] overflow-hidden rounded-2xl bg-surface">
+    <motion.li
+      variants={rise}
+      whileHover={{ y: -8 }}
+      onMouseMove={trackMouse}
+      className="spotlight group relative aspect-[3/4] overflow-hidden rounded-2xl bg-surface"
+    >
       <a href={storeUrl(game.id)} target="_blank" rel="noopener noreferrer" className="block w-full h-full">
         <SteamImage
           appId={game.id}
@@ -55,7 +62,7 @@ function Poster({ game }: { game: Game }) {
       >
         <Heart className={`w-4 h-4 ${saved ? "fill-heart text-heart" : "text-white"}`} />
       </button>
-    </li>
+    </motion.li>
   );
 }
 
@@ -78,9 +85,9 @@ export function HomeView({ recs, topRated, loading, syncing, onSeeAllRecs, onSee
       <div className="order-2 lg:order-1 flex flex-col gap-5">
         <section className="rounded-2xl bg-surface p-4">
           <PanelHeading title="Recommended" action="All" onClick={onSeeAllRecs} />
-          <ul className="space-y-3">
+          <motion.ul key={sidePicks.length} variants={stagger} initial="hidden" animate="show" className="space-y-3">
             {sidePicks.map((game) => (
-              <li key={game.id}>
+              <motion.li key={game.id} variants={rise} whileHover={{ x: 4 }}>
                 <a
                   href={storeUrl(game.id)}
                   target="_blank"
@@ -93,10 +100,10 @@ export function HomeView({ recs, topRated, loading, syncing, onSeeAllRecs, onSee
                     <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                   </span>
                 </a>
-              </li>
+              </motion.li>
             ))}
             {!sidePicks.length && <li className="text-sm text-dim">{loading ? "Loading…" : "Nothing yet."}</li>}
-          </ul>
+          </motion.ul>
         </section>
 
         <section className="rounded-2xl bg-surface p-4 flex-1">
@@ -120,11 +127,17 @@ export function HomeView({ recs, topRated, loading, syncing, onSeeAllRecs, onSee
         <FeaturedCarousel games={recs} loading={loading || syncing} />
         <section>
           <PanelHeading title="Top rated on Steam" action="Browse all" onClick={onBrowse} />
-          <ul className="grid grid-cols-2 sm:grid-cols-4 gap-3 xl:gap-4">
+          <motion.ul
+            key={topRated.length}
+            variants={stagger}
+            initial="hidden"
+            animate="show"
+            className="grid grid-cols-2 sm:grid-cols-4 gap-3 xl:gap-4"
+          >
             {topRated.slice(0, 4).map((game) => (
               <Poster key={game.id} game={game} />
             ))}
-          </ul>
+          </motion.ul>
         </section>
       </div>
     </div>

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { AlertCircle, Library, Lightbulb, Loader2, Play, Sparkles } from "lucide-react";
 import { SteamImage } from "./SteamImage";
+import { motion } from "motion/react";
+import { rise, stagger, trackMouse } from "./fx";
 import { connectSteamId, getSteamLoginUrl } from "../services/api";
 
 interface OnboardingPanelProps {
@@ -75,8 +77,8 @@ export function OnboardingPanel({ onComplete }: OnboardingPanelProps) {
             artworkType="hero"
             loading="eager"
             alt=""
-            className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${
-              i === banner ? "opacity-100" : "opacity-0"
+            className={`absolute inset-0 h-full w-full object-cover transition-[opacity,scale] duration-[1500ms] ease-out ${
+              i === banner ? "opacity-100 scale-110" : "opacity-0 scale-100"
             }`}
           />
         ))}
@@ -84,9 +86,19 @@ export function OnboardingPanel({ onComplete }: OnboardingPanelProps) {
         <div className="absolute inset-0 bg-gradient-to-t from-ink/80 via-transparent to-transparent" />
 
         <div className="relative w-full max-w-2xl p-6 sm:p-10">
-          <h1 className="font-display uppercase text-5xl leading-[1.02] text-balance sm:text-6xl xl:text-7xl">
-            Find your next favourite game
-          </h1>
+          <motion.h1
+            variants={stagger}
+            initial="hidden"
+            animate="show"
+            aria-label="Find your next favourite game"
+            className="font-display uppercase text-5xl leading-[1.02] text-balance sm:text-6xl xl:text-7xl"
+          >
+            {"Find your next favourite game".split(" ").map((word) => (
+              <motion.span key={word} variants={rise} aria-hidden="true" className="inline-block mr-[0.22em]">
+                {word}
+              </motion.span>
+            ))}
+          </motion.h1>
           <p className="mt-4 max-w-md text-base text-white/85">
             Recommendations from your Steam library and playtime, each with the reason it was picked.
           </p>
@@ -148,9 +160,15 @@ export function OnboardingPanel({ onComplete }: OnboardingPanelProps) {
         </div>
       </section>
 
-      <ul className="grid gap-3 md:grid-cols-3">
+      <motion.ul variants={stagger} initial="hidden" whileInView="show" viewport={{ once: true }} className="grid gap-3 md:grid-cols-3">
         {STEPS.map(({ Icon, title, desc }) => (
-          <li key={title} className="flex items-start gap-4 rounded-2xl bg-surface p-5">
+          <motion.li
+            key={title}
+            variants={rise}
+            whileHover={{ y: -4 }}
+            onMouseMove={trackMouse}
+            className="spotlight flex items-start gap-4 rounded-2xl bg-surface p-5"
+          >
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-raised">
               <Icon className="w-5 h-5 text-brand-bright" />
             </span>
@@ -158,17 +176,25 @@ export function OnboardingPanel({ onComplete }: OnboardingPanelProps) {
               <h2 className="text-base font-bold">{title}</h2>
               <p className="text-sm text-dim">{desc}</p>
             </div>
-          </li>
+          </motion.li>
         ))}
-      </ul>
+      </motion.ul>
 
-      <ul className="grid grid-cols-3 gap-3 md:grid-cols-6">
-        {COVERS.map(({ id, title }) => (
-          <li key={id} className="aspect-[2/3] overflow-hidden rounded-2xl bg-surface">
-            <SteamImage appId={id} artworkType="library" alt={title} className="h-full w-full object-cover" />
-          </li>
-        ))}
-      </ul>
+      {/* The row is doubled so the scroll loops without a gap */}
+      <div className="overflow-hidden rounded-2xl">
+        <ul className="marquee">
+          {[...COVERS, ...COVERS].map(({ id, title }, i) => (
+            <li
+              key={`${id}-${i}`}
+              aria-hidden={i >= COVERS.length}
+              onMouseMove={trackMouse}
+              className="spotlight aspect-[2/3] w-36 shrink-0 overflow-hidden rounded-2xl bg-surface sm:w-48"
+            >
+              <SteamImage appId={id} artworkType="library" loading="eager" alt={title} className="h-full w-full object-cover" />
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   );
 }

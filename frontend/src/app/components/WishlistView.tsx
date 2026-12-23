@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Bookmark, Trash2, ExternalLink, Sparkles, Star } from "lucide-react";
 import { GameCard, Game } from "./GameCard";
+import { AnimatePresence, motion } from "motion/react";
 
 export function WishlistView() {
   const [wishlist, setWishlist] = useState<Game[]>([]);
@@ -72,7 +73,9 @@ export function WishlistView() {
       {/* Grid or Empty State */}
       {wishlist.length === 0 ? (
         <div className="text-center py-20 space-y-4 bg-surface/50 border border-dashed border-raised rounded-xl p-10">
-          <Bookmark className="w-16 h-16 text-gray-600 mx-auto" />
+          <motion.div animate={{ y: [0, -10, 0] }} transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}>
+            <Bookmark className="w-16 h-16 text-gray-600 mx-auto" />
+          </motion.div>
           <p className="text-gray-300 text-lg font-medium">Your Wishlist is Empty</p>
           <p className="text-gray-500 text-sm max-w-md mx-auto">
             Click the <strong className="text-gray-300">Bookmark</strong> button on any game card across Recommendations or Discover to save games here.
@@ -85,8 +88,16 @@ export function WishlistView() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <AnimatePresence mode="popLayout">
             {wishlist.map((game) => (
-              <div key={game.id} className="relative group">
+              <motion.div
+                key={game.id}
+                layout
+                initial={{ opacity: 0.2, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.8 }}
+                className="relative group"
+              >
                 <GameCard game={game} />
                 <button
                   onClick={() => handleRemove(game.id)}
@@ -95,8 +106,9 @@ export function WishlistView() {
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
-              </div>
+              </motion.div>
             ))}
+            </AnimatePresence>
           </div>
         </div>
       )}
