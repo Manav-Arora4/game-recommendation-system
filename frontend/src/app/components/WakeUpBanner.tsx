@@ -23,7 +23,7 @@ export function WakeUpBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-4 left-1/2 z-[60] w-[min(92vw,40rem)] -translate-x-1/2 rounded-lg border border-blue-500/40 bg-[#1b2a3f] text-sm text-blue-100 shadow-lg shadow-black/40"
+      className="fixed bottom-4 left-1/2 z-[60] w-[min(92vw,40rem)] -translate-x-1/2 rounded-lg border border-blue-500/40 bg-raised text-sm text-blue-100 shadow-lg shadow-black/40"
     >
       <div className="flex items-center justify-center gap-3 px-4 py-2.5 text-center">
         {status === "waking" ? (

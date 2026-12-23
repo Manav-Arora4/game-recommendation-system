@@ -47,7 +47,7 @@ export function WishlistView() {
   return (
     <div className="max-w-6xl mx-auto px-6 py-8 space-y-8 text-white">
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-[#2a2d3a] pb-6">
+      <div className="flex items-center justify-between border-b border-raised pb-6">
         <div>
           <h1 className="text-3xl font-bold flex items-center gap-3">
             <Bookmark className="w-8 h-8 text-blue-400" />
@@ -71,7 +71,7 @@ export function WishlistView() {
 
       {/* Grid or Empty State */}
       {wishlist.length === 0 ? (
-        <div className="text-center py-20 space-y-4 bg-[#171a21]/50 border border-dashed border-[#2a2d3a] rounded-xl p-10">
+        <div className="text-center py-20 space-y-4 bg-surface/50 border border-dashed border-raised rounded-xl p-10">
           <Bookmark className="w-16 h-16 text-gray-600 mx-auto" />
           <p className="text-gray-300 text-lg font-medium">Your Wishlist is Empty</p>
           <p className="text-gray-500 text-sm max-w-md mx-auto">

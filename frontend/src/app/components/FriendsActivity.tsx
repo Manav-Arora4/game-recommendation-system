@@ -71,7 +71,7 @@ export function FriendsActivity() {
   const onlineCount = friendsActivity.filter((a) => a.status !== "offline").length;
 
   return (
-    <div className="bg-[#16181f] rounded p-4 h-full">
+    <div className="bg-surface rounded p-4 h-full">
       <div className="flex items-center justify-between mb-4">
         <h3 className="flex items-center gap-2">
           <Users className="w-5 h-5" />
@@ -84,12 +84,12 @@ export function FriendsActivity() {
         {friendsActivity.map((activity) => (
           <div
             key={activity.id}
-            className="flex gap-3 p-2 hover:bg-[#1a1d29] rounded transition-colors cursor-pointer"
+            className="flex gap-3 p-2 hover:bg-surface rounded transition-colors cursor-pointer"
           >
             <div className="relative flex-shrink-0">
               <img src={activity.avatar} alt={activity.username} className="w-10 h-10 rounded-full bg-gray-700" />
               <div
-                className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-[#16181f] ${
+                className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-surface ${
                   activity.status === "playing" ? "bg-green-500" :
                   activity.status === "online" ? "bg-blue-500" : "bg-gray-500"
                 }`}
@@ -113,7 +113,7 @@ export function FriendsActivity() {
         ))}
       </div>
 
-      <div className="mt-4 pt-4 border-t border-[#2a2d3a]">
+      <div className="mt-4 pt-4 border-t border-raised">
         <div className="text-xs text-gray-500 flex items-center gap-1.5">
           <Cpu className="w-3.5 h-3.5 text-blue-500" />
           Similar players improve your recommendations

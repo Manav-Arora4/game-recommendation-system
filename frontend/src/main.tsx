@@ -29,7 +29,7 @@ class ErrorBoundary extends Component<Props, State> {
   public render() {
     if (this.state.hasError) {
       return (
-        <div style={{ backgroundColor: "#0e1015", color: "white", padding: "40px", fontFamily: "sans-serif", minHeight: "100vh" }}>
+        <div style={{ backgroundColor: "#0b0b0d", color: "white", padding: "40px", fontFamily: "sans-serif", minHeight: "100vh" }}>
           <h1 style={{ color: "#ef4444" }}>Application Encountered an Error</h1>
           <p style={{ color: "#9ca3af" }}>{this.state.error?.message}</p>
           <button

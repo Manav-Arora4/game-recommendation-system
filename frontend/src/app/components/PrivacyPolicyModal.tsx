@@ -13,9 +13,9 @@ export function PrivacyPolicyModal({ isOpen, onAccept, isReadOnly = false, onClo
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
-      <div className="bg-[#171a21] border border-[#2a2d3a] rounded-xl max-w-2xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div className="bg-surface border border-raised rounded-xl max-w-2xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
-        <div className="bg-[#1a1d29] px-6 py-4 border-b border-[#2a2d3a] flex items-center justify-between">
+        <div className="bg-surface px-6 py-4 border-b border-raised flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-blue-600/20 rounded-lg flex items-center justify-center border border-blue-500/30">
               <ShieldCheck className="w-6 h-6 text-blue-400" />
@@ -30,7 +30,7 @@ export function PrivacyPolicyModal({ isOpen, onAccept, isReadOnly = false, onClo
           {isReadOnly && onClose && (
             <button
               onClick={onClose}
-              className="text-gray-400 hover:text-white text-sm bg-[#2a2d3a] hover:bg-[#363a4a] px-3 py-1.5 rounded transition-colors"
+              className="text-gray-400 hover:text-white text-sm bg-raised hover:bg-line px-3 py-1.5 rounded transition-colors"
             >
               Close
             </button>
@@ -38,7 +38,7 @@ export function PrivacyPolicyModal({ isOpen, onAccept, isReadOnly = false, onClo
         </div>
 
         {/* Content Body */}
-        <div className="p-6 overflow-y-auto space-y-6 text-gray-300 text-sm leading-relaxed scrollbar-thin scrollbar-thumb-[#2a2d3a]">
+        <div className="p-6 overflow-y-auto space-y-6 text-gray-300 text-sm leading-relaxed scrollbar-thin scrollbar-thumb-raised">
           {/* Introduction */}
           <div className="space-y-3">
             <h3 className="text-base font-semibold text-white flex items-center gap-2">
@@ -54,7 +54,7 @@ export function PrivacyPolicyModal({ isOpen, onAccept, isReadOnly = false, onClo
           </div>
 
           {/* Data Collection & Usage */}
-          <div className="space-y-3 pt-3 border-t border-[#2a2d3a]">
+          <div className="space-y-3 pt-3 border-t border-raised">
             <h3 className="text-base font-semibold text-white flex items-center gap-2">
               <Database className="w-4 h-4 text-purple-400" /> Information We Collect & How We Use It
             </h3>
@@ -72,7 +72,7 @@ export function PrivacyPolicyModal({ isOpen, onAccept, isReadOnly = false, onClo
           </div>
 
           {/* Security & Control */}
-          <div className="space-y-3 pt-3 border-t border-[#2a2d3a]">
+          <div className="space-y-3 pt-3 border-t border-raised">
             <h3 className="text-base font-semibold text-white flex items-center gap-2">
               <Lock className="w-4 h-4 text-green-400" /> Your Control & Data Deletion
             </h3>
@@ -82,7 +82,7 @@ export function PrivacyPolicyModal({ isOpen, onAccept, isReadOnly = false, onClo
           </div>
 
           {/* Steam Attribution */}
-          <div className="bg-[#1a1d29] p-3 rounded-lg border border-[#2a2d3a] text-xs text-gray-400 flex items-center justify-between">
+          <div className="bg-surface p-3 rounded-lg border border-raised text-xs text-gray-400 flex items-center justify-between">
             <span>Powered by the Steam Web API. Not affiliated with Valve Corporation.</span>
             <a
               href="https://steamcommunity.com/dev"
@@ -96,14 +96,14 @@ export function PrivacyPolicyModal({ isOpen, onAccept, isReadOnly = false, onClo
         </div>
 
         {/* Footer Actions */}
-        <div className="bg-[#1a1d29] px-6 py-4 border-t border-[#2a2d3a] flex items-center justify-between">
+        <div className="bg-surface px-6 py-4 border-t border-raised flex items-center justify-between">
           <span className="text-xs text-gray-400">
             {isReadOnly ? "Viewing policy" : "Please accept terms to continue to the site."}
           </span>
           {!isReadOnly && (
             <button
               onClick={onAccept}
-              className="bg-blue-600 hover:bg-blue-700 text-white font-medium px-6 py-2.5 rounded-lg text-sm transition-colors shadow-lg shadow-blue-900/30 flex items-center gap-2"
+              className="bg-brand hover:bg-brand-hover text-white font-medium px-6 py-2.5 rounded-lg text-sm transition-colors shadow-lg shadow-blue-900/30 flex items-center gap-2"
             >
               <ShieldCheck className="w-4 h-4" />
               Accept & Continue

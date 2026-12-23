@@ -100,7 +100,7 @@ export function SteamLibraryView() {
       )}
 
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-[#2a2d3a] pb-6 gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-raised pb-6 gap-4">
         <div>
           <h1 className="text-3xl font-bold flex items-center gap-3">
             <Library className="w-8 h-8 text-blue-400" />
@@ -114,7 +114,7 @@ export function SteamLibraryView() {
         <div className="flex items-center gap-3">
           <button
             onClick={() => setShowShareModal(true)}
-            className="bg-[#2a2d3a] hover:bg-[#363a4a] text-white font-medium px-4 py-2.5 rounded flex items-center gap-2 transition-colors text-sm border border-gray-700"
+            className="bg-raised hover:bg-line text-white font-medium px-4 py-2.5 rounded flex items-center gap-2 transition-colors text-sm border border-gray-700"
           >
             <Share2 className="w-4 h-4 text-purple-400" />
             Share Profile
@@ -123,7 +123,7 @@ export function SteamLibraryView() {
           <button
             onClick={handleSync}
             disabled={syncing}
-            className="bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-medium px-5 py-2.5 rounded flex items-center gap-2 transition-colors text-sm shadow-lg shadow-blue-900/30"
+            className="bg-brand hover:bg-brand-hover disabled:opacity-60 text-white font-medium px-5 py-2.5 rounded flex items-center gap-2 transition-colors text-sm shadow-lg shadow-blue-900/30"
           >
             <RefreshCw className={`w-4 h-4 ${syncing ? "animate-spin" : ""}`} />
             {syncing ? "Syncing..." : "Sync Library"}
@@ -133,7 +133,7 @@ export function SteamLibraryView() {
 
       {/* Library Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="bg-[#171a21] border border-[#2a2d3a] p-5 rounded-lg">
+        <div className="bg-surface border border-raised p-5 rounded-lg">
           <div className="text-xs text-gray-400 mb-1">GAMES OWNED</div>
           <div className="text-2xl font-bold text-white">
             {stats?.total_games_owned || library.length}
@@ -141,7 +141,7 @@ export function SteamLibraryView() {
           <div className="text-xs text-gray-400 mt-1">Synced to Taste Profile</div>
         </div>
 
-        <div className="bg-[#171a21] border border-[#2a2d3a] p-5 rounded-lg">
+        <div className="bg-surface border border-raised p-5 rounded-lg">
           <div className="text-xs text-gray-400 mb-1">TOTAL PLAYTIME</div>
           <div className="text-2xl font-bold text-blue-400">
             {stats?.total_playtime_hours
@@ -151,7 +151,7 @@ export function SteamLibraryView() {
           <div className="text-xs text-gray-400 mt-1">Across all games</div>
         </div>
 
-        <div className="bg-[#171a21] border border-[#2a2d3a] p-5 rounded-lg">
+        <div className="bg-surface border border-raised p-5 rounded-lg">
           <div className="text-xs text-gray-400 mb-1">TOP GENRE</div>
           <div className="text-2xl font-bold text-purple-400">
             {stats?.favorite_genres?.[0] || (library.length > 0 ? "Action/RPG" : "None")}
@@ -159,7 +159,7 @@ export function SteamLibraryView() {
           <div className="text-xs text-gray-400 mt-1">Primary Preference</div>
         </div>
 
-        <div className="bg-[#171a21] border border-[#2a2d3a] p-5 rounded-lg">
+        <div className="bg-surface border border-raised p-5 rounded-lg">
           <div className="text-xs text-gray-400 mb-1">MOST PLAYED</div>
           <div className="text-base font-bold text-green-400 truncate">
             {library[0]?.title || (library.length > 0 ? `Game ${library[0]?.app_id}` : "None")}
@@ -182,7 +182,7 @@ export function SteamLibraryView() {
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Filter your Steam library by game title..."
-          className="bg-[#171a21] border border-[#2a2d3a] text-white rounded pl-10 pr-4 py-2.5 w-full focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+          className="bg-surface border border-raised text-white rounded pl-10 pr-4 py-2.5 w-full focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
         />
       </div>
 
@@ -201,7 +201,7 @@ export function SteamLibraryView() {
             {paginatedGames.map((game) => (
               <div
                 key={game.app_id}
-                className="bg-[#1a1d29] border border-[#2a2d3a] rounded overflow-hidden group hover:border-blue-500/40 transition-colors"
+                className="bg-surface border border-raised rounded overflow-hidden group hover:border-blue-500/40 transition-colors"
               >
                 <div className="relative h-44 overflow-hidden">
                   <SteamImage
@@ -230,7 +230,7 @@ export function SteamLibraryView() {
           </div>
 
           {/* Library Pagination Controls */}
-          <div className="flex items-center justify-between border-t border-[#2a2d3a] pt-6">
+          <div className="flex items-center justify-between border-t border-raised pt-6">
             <div className="text-sm text-gray-400">
               Showing page <span className="text-white font-semibold">{currentPage}</span> of{" "}
               <span className="text-white font-semibold">{totalPages}</span> ({filteredGames.length} games total)
@@ -240,7 +240,7 @@ export function SteamLibraryView() {
               <button
                 disabled={currentPage <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="bg-[#2a2d3a] hover:bg-[#363a4a] disabled:opacity-40 disabled:hover:bg-[#2a2d3a] text-sm px-4 py-2 rounded transition-colors flex items-center gap-1"
+                className="bg-raised hover:bg-line disabled:opacity-40 disabled:hover:bg-raised text-sm px-4 py-2 rounded transition-colors flex items-center gap-1"
               >
                 <ChevronLeft className="w-4 h-4" /> Previous
               </button>
@@ -248,7 +248,7 @@ export function SteamLibraryView() {
               <button
                 disabled={currentPage >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:hover:bg-blue-600 text-sm px-4 py-2 rounded transition-colors flex items-center gap-1"
+                className="bg-brand hover:bg-brand-hover disabled:opacity-40 disabled:hover:bg-brand text-sm px-4 py-2 rounded transition-colors flex items-center gap-1"
               >
                 Next <ChevronRight className="w-4 h-4" />
               </button>

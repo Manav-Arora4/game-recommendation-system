@@ -41,7 +41,7 @@ export function SteamImage({
     if (fallbackUrl && !fallbackUrl.includes("/header.jpg")) return [fallbackUrl, urls.hero, urls.page_bg, urls.capsule, PLACEHOLDER_SVG];
     switch (artworkType) {
       case "hero":
-        return [urls.hero, urls.page_bg, urls.capsule, urls.header, PLACEHOLDER_SVG];
+        return [urls.hero, urls.capsule, urls.header, urls.page_bg, PLACEHOLDER_SVG];
       case "library":
         return [urls.library, urls.capsule, urls.header, PLACEHOLDER_SVG];
       case "capsule":

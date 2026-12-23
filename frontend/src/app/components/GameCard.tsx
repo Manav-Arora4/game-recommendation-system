@@ -57,7 +57,7 @@ export function GameCard({ game, size = "medium", artworkType = "header", onHide
   };
 
   return (
-    <div className="bg-[#1a1d29] rounded overflow-hidden group cursor-pointer transition-all duration-300 hover:scale-[1.02] hover:shadow-lg hover:shadow-blue-900/20">
+    <div className="bg-surface rounded overflow-hidden group cursor-pointer transition-all duration-300 hover:scale-[1.02] hover:shadow-lg hover:shadow-blue-900/20">
       <div className={`relative overflow-hidden ${size === "small" ? "h-32" : "h-48"}`}>
         <SteamImage
           appId={game.id}
@@ -85,7 +85,7 @@ export function GameCard({ game, size = "medium", artworkType = "header", onHide
         {game.tags && (
           <div className="flex gap-1 mb-2 flex-wrap">
             {game.tags.slice(0, 2).map((tag, i) => (
-              <span key={i} className="text-xs bg-[#2a2d3a] px-2 py-0.5 rounded text-gray-400">
+              <span key={i} className="text-xs bg-raised px-2 py-0.5 rounded text-gray-400">
                 {tag}
               </span>
             ))}
@@ -113,7 +113,7 @@ export function GameCard({ game, size = "medium", artworkType = "header", onHide
           href={`https://store.steampowered.com/app/${game.id}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex-1 bg-blue-600 hover:bg-blue-700 py-2 rounded flex items-center justify-center gap-1 transition-colors text-sm font-medium text-white no-underline"
+          className="flex-1 bg-brand hover:bg-brand-hover py-2 rounded flex items-center justify-center gap-1 transition-colors text-sm font-medium text-white no-underline"
         >
           <Info className="w-4 h-4" />
           View on Steam
@@ -121,7 +121,7 @@ export function GameCard({ game, size = "medium", artworkType = "header", onHide
         <button
           onClick={handleSave}
           className={`p-2 rounded transition-colors ${
-            isSaved ? "bg-green-600 text-white" : "bg-[#2a2d3a] hover:bg-[#363a4a] text-gray-300"
+            isSaved ? "bg-green-600 text-white" : "bg-raised hover:bg-line text-gray-300"
           }`}
           title={isSaved ? "Saved to your list" : "Save for later"}
         >

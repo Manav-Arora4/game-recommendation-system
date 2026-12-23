@@ -1,11 +1,10 @@
 import {
-  Search, User, Bell, Menu, Library, Cpu, Sparkles,
-  Home, Compass, BarChart2, ChevronRight, ChevronLeft, AlertCircle, RefreshCw, Star, ShieldCheck, Bookmark,
+  Search, User, Library, Sparkles, Home, BarChart2, ChevronRight, ChevronLeft,
+  AlertCircle, ShieldCheck, Heart, LogOut, Gamepad2, RefreshCw, Lightbulb,
 } from "lucide-react";
-import { FeaturedCarousel } from "./components/FeaturedCarousel";
 import { GameCard, Game } from "./components/GameCard";
+import { HomeView } from "./components/HomeView";
 import { OnboardingPanel } from "./components/OnboardingPanel";
-import { SimplifiedFeatured } from "./components/SimplifiedFeatured";
 import { InsightsDashboard } from "./components/InsightsDashboard";
 import { SearchCatalog } from "./components/SearchCatalog";
 import { SteamLibraryView } from "./components/SteamLibraryView";
@@ -15,23 +14,13 @@ import { WakeUpBanner } from "./components/WakeUpBanner";
 import { useState, useEffect } from "react";
 import { fetchRecommendations, fetchUserProfile, syncLibrary, searchGames } from "./services/api";
 
-const discoverCategories = [
-  { label: "Recommended by Genre", icon: "🎭", tag: "Action" },
-  { label: "Because You Played", icon: "🎮", tag: "Adventure" },
-  { label: "Hidden Gems", icon: "💎", tag: "Indie" },
-  { label: "Recently Released", icon: "🆕", tag: "Singleplayer" },
-  { label: "Highly Rated RPGs", icon: "⚔️", tag: "RPG" },
-  { label: "Popular With Similar Players", icon: "👥", tag: "Strategy" },
-  { label: "Indie Picks", icon: "🌱", tag: "Indie" },
-  { label: "Multiplayer Hits", icon: "🌐", tag: "Multiplayer" },
-];
-
 type NavItem = "Home" | "For You" | "Discover" | "Wishlist" | "Library" | "Insights";
 
 export default function App() {
   const [isFirstTimeUser, setIsFirstTimeUser] = useState(() => !localStorage.getItem("steam_jwt_token"));
   const [activeNav, setActiveNav] = useState<NavItem>("Home");
-  const [selectedTag, setSelectedTag] = useState<string>("");
+  const [searchText, setSearchText] = useState("");
+  const [submittedSearch, setSubmittedSearch] = useState("");
   const [liveRecs, setLiveRecs] = useState<Game[]>([]);
   const [trendingGames, setTrendingGames] = useState<Game[]>([]);
   const [userProfile, setUserProfile] = useState<any>(null);
@@ -132,6 +121,7 @@ export default function App() {
   const handleLoginComplete = async () => {
     setIsFirstTimeUser(false);
     setActiveNav("Home"); // Always take user to Home page on login
+    window.scrollTo(0, 0);
     setIsSyncing(true);
     try {
       await syncLibrary();
@@ -162,17 +152,34 @@ export default function App() {
     loadUserData();
   }, []);
 
-  const Spinner = ({ size = "sm" }: { size?: "sm" | "lg" }) => (
-    <svg className={`animate-spin text-blue-400 ${size === "lg" ? "w-10 h-10" : "w-4 h-4"}`} fill="none" viewBox="0 0 24 24">
-      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
-    </svg>
-  );
+  const openTab = (item: NavItem) => {
+    setActiveNav(item);
+    if (item === "For You") loadRecs(false, 0); // always start at the first batch
+  };
+
+  const signOut = () => {
+    localStorage.clear();
+    setUserProfile(null);
+    setLiveRecs([]);
+    setShowUserMenu(false);
+    setIsFirstTimeUser(true);
+  };
+
+  const signedIn = !isFirstTimeUser;
+  const isGuest = userProfile?.steam_id?.startsWith("g");
+  const tabs: NavItem[] = ["Home", "For You", "Discover"];
+  const rail = [
+    { item: "Home" as NavItem, Icon: Home },
+    { item: "Library" as NavItem, Icon: Library },
+    { item: "Insights" as NavItem, Icon: BarChart2 },
+    { item: "Wishlist" as NavItem, Icon: Heart },
+  ];
+  const batch = Math.floor(recOffset / 20) + 1;
 
   return (
-    <div className="min-h-screen bg-[#0e1015] text-white relative">
+    <div className="min-h-screen text-white p-3 pb-20 sm:p-5 lg:pb-5">
+      <div className="app-backdrop" aria-hidden="true" />
       <WakeUpBanner />
-      {/* Read-Only Privacy Policy Modal when clicked from footer */}
       {showPrivacyModal && (
         <PrivacyPolicyModal
           isOpen={true}
@@ -182,310 +189,220 @@ export default function App() {
         />
       )}
 
-      {/* Top Navigation */}
-      <nav className="bg-[#171a21] border-b border-[#2a2d3a] sticky top-0 z-50">
-        <div className="flex items-center justify-between px-6 py-3">
-          <div className="flex items-center gap-8">
-            <div className="flex items-center gap-2 cursor-pointer" onClick={() => setActiveNav("Home")}>
-              <Cpu className="w-8 h-8 text-blue-400" />
-              <div>
-                <span className="text-xl tracking-tight font-bold">Recommendation</span>
-                <span className="text-xl text-blue-400 tracking-tight font-bold"> btw</span>
-              </div>
-            </div>
+      <div className="mx-auto flex max-w-[1480px] items-start gap-4">
+        {signedIn && (
+          <nav
+            aria-label="Sections"
+            className="fixed bottom-3 left-1/2 z-50 flex -translate-x-1/2 gap-1 rounded-full bg-ink/95 p-2 shadow-xl shadow-black/40 lg:sticky lg:top-1/3 lg:bottom-auto lg:left-auto lg:translate-x-0 lg:flex-col lg:bg-ink/85"
+          >
+            {rail.map(({ item, Icon }) => (
+              <button
+                key={item}
+                onClick={() => openTab(item)}
+                aria-label={item === "Wishlist" && wishlistCount ? `Wishlist, ${wishlistCount} saved` : item}
+                aria-current={activeNav === item ? "page" : undefined}
+                title={item}
+                className={`relative grid place-items-center w-11 h-11 rounded-full transition-colors ${
+                  activeNav === item ? "bg-brand" : "text-dim hover:bg-raised hover:text-white"
+                }`}
+              >
+                <Icon className="w-5 h-5" />
+                {item === "Wishlist" && wishlistCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-heart px-1 text-[10px] font-extrabold text-ink">
+                    {wishlistCount}
+                  </span>
+                )}
+              </button>
+            ))}
+          </nav>
+        )}
 
-            {!isFirstTimeUser && (
-              <div className="hidden lg:flex items-center gap-1 text-sm">
-                {(["Home", "For You", "Discover", "Wishlist", "Library", "Insights"] as NavItem[]).map((item) => (
+        <div className="min-w-0 flex-1 rounded-[28px] bg-ink/95 p-4 sm:p-6 shadow-2xl shadow-black/40">
+          {/* Top bar */}
+          <header className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-3">
+            {signedIn ? (
+              <form
+                role="search"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setSubmittedSearch(searchText);
+                  setActiveNav("Discover");
+                }}
+                className="relative w-full sm:w-[250px] xl:w-[280px]"
+              >
+                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-dim" />
+                <input
+                  type="search"
+                  value={searchText}
+                  onChange={(e) => setSearchText(e.target.value)}
+                  aria-label="Search games"
+                  placeholder="Search games"
+                  className="w-full rounded-full bg-raised py-2.5 pl-11 pr-4 text-sm placeholder:text-dim"
+                />
+              </form>
+            ) : (
+              <span className="flex items-center gap-2 text-lg font-extrabold">
+                <Gamepad2 className="w-7 h-7 text-brand-bright" /> Recommendation btw
+              </span>
+            )}
+
+            {signedIn && (
+              <div className="flex items-center gap-1 sm:gap-2">
+                {tabs.map((item) => (
                   <button
                     key={item}
-                    onClick={() => {
-                      setActiveNav(item);
-                      if (item === "For You") {
-                        loadRecs(false, 0); // Always reset to Batch 1 when clicking For You
-                      }
-                    }}
-                    className={`flex items-center gap-1.5 px-3 py-2 rounded transition-colors relative ${
-                      activeNav === item ? "text-white bg-[#2a2d3a] font-medium" : "text-gray-400 hover:text-white hover:bg-[#2a2d3a]/60"
+                    onClick={() => openTab(item)}
+                    aria-current={activeNav === item ? "page" : undefined}
+                    className={`rounded-full px-4 sm:px-5 py-2 text-base font-bold transition-colors ${
+                      activeNav === item ? "bg-brand" : "text-dim hover:text-white"
                     }`}
                   >
-                    {item === "Library" && <Library className="w-4 h-4" />}
-                    {item === "Insights" && <BarChart2 className="w-4 h-4" />}
-                    {item === "For You" && <Sparkles className="w-4 h-4 text-blue-400" />}
-                    {item === "Discover" && <Compass className="w-4 h-4" />}
-                    {item === "Wishlist" && <Bookmark className="w-4 h-4 text-yellow-400" />}
-                    {item === "Home" && <Home className="w-4 h-4" />}
                     {item}
-                    {item === "Wishlist" && wishlistCount > 0 && (
-                      <span className="bg-yellow-500 text-black font-bold text-[10px] px-1.5 py-0.2 rounded-full ml-1">
-                        {wishlistCount}
-                      </span>
-                    )}
                   </button>
                 ))}
               </div>
             )}
-          </div>
 
-          <div className="flex items-center gap-3">
-            {!isFirstTimeUser && (
-              <>
-                <div className="relative hidden md:block cursor-pointer" onClick={() => setActiveNav("Discover")}>
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                  <input
-                    type="text"
-                    readOnly
-                    placeholder="Search all Steam games..."
-                    className="bg-[#2a2d3a] rounded pl-10 pr-4 py-2 w-64 focus:outline-none text-sm text-gray-300 cursor-pointer"
-                  />
-                </div>
-              </>
-            )}
-
-            <div className="relative">
-              <button
-                onClick={() => setShowUserMenu(!showUserMenu)}
-                className="flex items-center gap-2 hover:bg-[#2a2d3a] bg-[#1a1d29] border border-[#2a2d3a] rounded-full px-3 py-1.5 transition-colors"
-              >
-                <div className="w-7 h-7 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center">
-                  <User className="w-4 h-4 text-white" />
-                </div>
-                <span className="hidden sm:block text-xs font-medium text-gray-200">
-                  {userProfile ? (
-                    <>Logged in as <span className="text-blue-400 font-semibold">{userProfile.username}</span></>
+            {signedIn && (
+              <div className="relative ml-auto">
+                <button
+                  onClick={() => setShowUserMenu(!showUserMenu)}
+                  aria-expanded={showUserMenu}
+                  className="flex items-center gap-2.5 rounded-2xl bg-raised py-1.5 pl-1.5 pr-4 text-left hover:bg-line"
+                >
+                  {userProfile?.avatar_url ? (
+                    <img src={userProfile.avatar_url} alt="" className="w-9 h-9 rounded-full" />
                   ) : (
-                    <span className="text-gray-400">Not Logged In</span>
+                    <span className="grid place-items-center w-9 h-9 rounded-full bg-brand">
+                      <User className="w-4 h-4" />
+                    </span>
                   )}
-                </span>
-              </button>
-
-              {showUserMenu && (
-                <div className="absolute right-0 mt-2 w-56 bg-[#171a21] border border-[#2a2d3a] rounded-lg shadow-xl py-2 z-50">
-                  <div className="px-4 py-2.5 text-xs text-gray-400 border-b border-[#2a2d3a]">
-                    {userProfile ? (
-                      <>Logged in as <div className="text-white font-semibold truncate text-sm mt-0.5">{userProfile.username}</div></>
-                    ) : (
-                      "Not authenticated"
-                    )}
+                  <span className="leading-tight">
+                    <span className="block max-w-36 truncate text-sm font-bold">{userProfile?.username ?? "Account"}</span>
+                    <span className="block text-xs text-brand-bright">{isGuest ? "Guest" : "Steam"}</span>
+                  </span>
+                </button>
+                {showUserMenu && (
+                  <div className="absolute right-0 z-50 mt-2 w-56 rounded-xl bg-raised p-1.5 shadow-xl shadow-black/50">
+                    <button onClick={signOut} className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-bold hover:bg-line">
+                      <LogOut className="w-4 h-4" /> Sign out
+                    </button>
                   </div>
-                  <button
-                    onClick={() => {
-                      localStorage.clear();
-                      setUserProfile(null);
-                      setLiveRecs([]);
-                      setIsFirstTimeUser(true);
-                      setShowUserMenu(false);
-                    }}
-                    className="w-full text-left px-4 py-2.5 text-xs text-red-400 hover:bg-[#2a2d3a] transition-colors flex items-center gap-2 font-medium"
-                  >
-                    Sign Out / Switch Account
-                  </button>
+                )}
+              </div>
+            )}
+          </header>
+
+          {!signedIn ? (
+            <div className="py-2">
+              {loginError && (
+                <div role="alert" className="max-w-md mx-auto mb-6 bg-red-900/40 rounded-lg p-4 flex items-center gap-3 text-red-200 text-sm">
+                  <AlertCircle className="w-5 h-5 text-red-400 shrink-0" />
+                  <span>{loginError}</span>
                 </div>
               )}
-            </div>
-          </div>
-        </div>
-      </nav>
-
-      {/* Main Content */}
-      {isFirstTimeUser ? (
-        <div className="container mx-auto px-6 py-12">
-          {loginError && (
-            <div className="max-w-md mx-auto mb-6 bg-red-900/40 border border-red-500/50 rounded-lg p-4 flex items-center gap-3 text-red-200 text-sm">
-              <AlertCircle className="w-5 h-5 text-red-400 flex-shrink-0" />
-              <span>{loginError}</span>
-            </div>
-          )}
-
-          <div className="text-center mb-8">
-            <div className="inline-flex items-center gap-2 bg-blue-600/20 border border-blue-500/30 rounded-full px-4 py-2 mb-4">
-              <Cpu className="w-4 h-4 text-blue-400" />
-              <span className="text-sm text-blue-400 font-medium">AI-Powered Steam Recommendations</span>
-            </div>
-          </div>
-
-          <OnboardingPanel onComplete={handleLoginComplete} />
-
-          <div className="mt-12 max-w-4xl mx-auto">
-            <h2 className="text-xl text-gray-300 mb-4 font-semibold">How It Works</h2>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {[
-                { icon: "🔗", title: "Sync Steam Library", desc: "We analyze your games, playtime, and preferences to build your taste profile." },
-                { icon: "🧠", title: "Discover New Games", desc: "Our hybrid ML engine surfaces games you'll love — not what everyone else plays." },
-                { icon: "📊", title: "Recommendation Insights", desc: "Understand why games were recommended and how your taste profile evolves." },
-              ].map((s) => (
-                <div key={s.title} className="bg-[#1a1d29] hover:bg-[#2a2d3a] p-6 rounded-lg text-left transition-colors border border-transparent hover:border-blue-500/30">
-                  <div className="text-3xl mb-3">{s.icon}</div>
-                  <h3 className="text-base mb-1 font-medium">{s.title}</h3>
-                  <p className="text-sm text-gray-400">{s.desc}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      ) : (
-        <div className="flex-1 overflow-y-auto">
-          {/* Syncing banner */}
-          {isSyncing && (
-            <div className="bg-blue-900/40 border-b border-blue-500/30 px-6 py-3 flex items-center gap-3 text-sm text-blue-300">
-              <Spinner />
-              Syncing your Steam library to personalize recommendations…
-            </div>
-          )}
-
-          {/* ── Router Tabs ── */}
-          {activeNav === "Insights" ? (
-            <InsightsDashboard />
-          ) : activeNav === "Library" ? (
-            <SteamLibraryView />
-          ) : activeNav === "Wishlist" ? (
-            <WishlistView />
-          ) : activeNav === "Discover" ? (
-            <SearchCatalog initialTag={selectedTag} />
-          ) : activeNav === "For You" ? (
-
-            /* ── Dedicated Personalized "For You" Tab ── */
-            <div className="px-6 py-8 space-y-10">
-              <div className="flex items-center justify-between border-b border-[#2a2d3a] pb-4 flex-wrap gap-4">
-                <div>
-                  <h1 className="text-3xl font-bold flex items-center gap-2">
-                    <Sparkles className="w-8 h-8 text-blue-400" />
-                    For You — Personalized Recommendations
-                  </h1>
-                  <p className="text-gray-400 text-sm mt-1">
-                    Generated by your 50% CF + 30% CB + 20% Popularity hybrid model. Use batch arrows or refresh!
-                  </p>
-                </div>
-
-                {/* Batch Pagination Controls */}
-                <div className="flex items-center gap-2">
-                  <button
-                    disabled={recOffset <= 0 || recsLoading}
-                    onClick={() => loadRecs(true, Math.max(0, recOffset - 20))}
-                    className="bg-[#2a2d3a] hover:bg-[#363a4a] disabled:opacity-40 text-white px-3 py-2 rounded transition-colors border border-gray-700 flex items-center gap-1 text-xs"
-                    title="Previous Batch"
-                  >
-                    <ChevronLeft className="w-4 h-4" /> Previous Batch
-                  </button>
-
-                  <span className="text-xs text-gray-300 font-mono bg-[#171a21] border border-[#2a2d3a] px-3.5 py-2 rounded">
-                    Batch {Math.floor(recOffset / 20) + 1}
-                  </span>
-
-                  <button
-                    disabled={recsLoading}
-                    onClick={() => loadRecs(true, recOffset + 20)}
-                    className="bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white font-medium text-xs px-3.5 py-2 rounded transition-colors flex items-center gap-1 shadow-lg shadow-blue-900/30"
-                    title="Next Batch"
-                  >
-                    Next Batch <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-
-              {recsLoading || isSyncing ? (
-                <div className="text-center py-20 space-y-4">
-                  <Spinner size="lg" />
-                  <p className="text-gray-400 mt-4">{isSyncing ? "Syncing your library…" : "Generating new game recommendations..."}</p>
-                </div>
-              ) : liveRecs.length === 0 ? (
-                <div className="text-center py-20 space-y-3">
-                  <Sparkles className="w-16 h-16 text-gray-600 mx-auto" />
-                  <p className="text-gray-400 text-lg font-medium">No recommendations yet</p>
-                  <p className="text-gray-500 text-sm">Sync your Steam library first so we can personalize your picks.</p>
-                  <button
-                    onClick={() => setActiveNav("Library")}
-                    className="mt-2 bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded text-sm transition-colors"
-                  >
-                    Go to Library →
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-10">
-                  <section>
-                    <div className="flex items-center justify-between mb-4">
-                      <h2 className="text-xl font-semibold text-gray-200 flex items-center gap-2">
-                        Top ML Picks (Batch {Math.floor(recOffset / 20) + 1})
-                      </h2>
-                      <span className="text-xs text-gray-400">Ranks {recOffset + 1} – {recOffset + liveRecs.length}</span>
+              <OnboardingPanel onComplete={handleLoginComplete} />
+              <ul className="mt-10 grid gap-4 md:grid-cols-3">
+                {[
+                  { Icon: Library, title: "Sync your library", desc: "Your games and playtime become a taste profile." },
+                  { Icon: Sparkles, title: "Get new games", desc: "Picks are matched to what you actually play." },
+                  { Icon: Lightbulb, title: "See why", desc: "Every recommendation comes with a reason." },
+                ].map(({ Icon, title, desc }) => (
+                  <li key={title} className="flex items-start gap-4 rounded-2xl bg-surface p-5">
+                    <span className="grid place-items-center w-11 h-11 shrink-0 rounded-xl bg-raised">
+                      <Icon className="w-5 h-5 text-brand-bright" />
+                    </span>
+                    <div>
+                      <h2 className="text-base font-bold">{title}</h2>
+                      <p className="text-sm text-dim">{desc}</p>
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <main>
+              {isSyncing && (
+                <div role="status" className="mb-4 flex items-center gap-3 rounded-xl bg-surface px-4 py-3 text-sm text-brand-bright">
+                  <RefreshCw className="w-4 h-4 animate-spin" /> Syncing your Steam library…
+                </div>
+              )}
+
+              {activeNav === "Insights" ? (
+                <InsightsDashboard />
+              ) : activeNav === "Library" ? (
+                <SteamLibraryView />
+              ) : activeNav === "Wishlist" ? (
+                <WishlistView />
+              ) : activeNav === "Discover" ? (
+                <SearchCatalog key={submittedSearch} initialQuery={submittedSearch} />
+              ) : activeNav === "For You" ? (
+                <section className="space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <h1 className="text-2xl font-extrabold">For you</h1>
+                      <p className="text-sm text-dim">Picked from your library and playtime.</p>
+                    </div>
+                    <div className="flex items-center gap-2 text-sm">
+                      <button
+                        disabled={recOffset <= 0 || recsLoading}
+                        onClick={() => loadRecs(true, Math.max(0, recOffset - 20))}
+                        aria-label="Previous batch"
+                        className="grid place-items-center w-9 h-9 rounded-full bg-raised hover:bg-line disabled:opacity-40"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                      </button>
+                      <span className="tabular-nums text-dim">Batch {batch}</span>
+                      <button
+                        disabled={recsLoading}
+                        onClick={() => loadRecs(true, recOffset + 20)}
+                        aria-label="Next batch"
+                        className="grid place-items-center w-9 h-9 rounded-full bg-brand hover:bg-brand-hover disabled:opacity-40"
+                      >
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {recsLoading || isSyncing ? (
+                    <p className="py-20 text-center text-dim">Finding your games…</p>
+                  ) : liveRecs.length === 0 ? (
+                    <div className="py-20 text-center space-y-3">
+                      <p className="text-dim">No recommendations yet. Sync your Steam library first.</p>
+                      <button onClick={() => setActiveNav("Library")} className="rounded-full bg-brand hover:bg-brand-hover px-5 py-2.5 text-sm font-bold">
+                        Go to Library
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                       {liveRecs.map((game) => (
                         <GameCard key={game.id} game={game} />
                       ))}
                     </div>
-                  </section>
-                </div>
-              )}
-            </div>
-
-          ) : (
-
-            /* ── Clean Home Tab ── */
-            <>
-              <FeaturedCarousel games={liveRecs} />
-
-              <div className="px-6 py-8 space-y-10">
-                {/* Insights Banner */}
-                <div className="bg-gradient-to-r from-blue-900/30 to-purple-900/30 rounded-lg p-5 border border-blue-500/20 flex items-center justify-between">
-                  <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 bg-blue-600/20 rounded-full flex items-center justify-center flex-shrink-0">
-                      <Cpu className="w-6 h-6 text-blue-400" />
-                    </div>
-                    <div>
-                      <h3 className="text-base mb-0.5 flex items-center gap-2 font-semibold">
-                        Recommendation Engine
-                        <span className="text-xs bg-green-600/30 text-green-400 px-2 py-0.5 rounded-full border border-green-500/30">Active</span>
-                      </h3>
-                      <p className="text-sm text-gray-400">Hybrid ML Engine · Personalized using your Steam library & playtime</p>
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => setActiveNav("Insights")}
-                    className="bg-blue-600 hover:bg-blue-700 px-5 py-2.5 rounded flex items-center gap-2 transition-colors text-sm flex-shrink-0 font-medium"
-                  >
-                    <BarChart2 className="w-4 h-4" /> View Dashboard
-                  </button>
-                </div>
-
-                {/* Top Rated & Trending Catalog Hits */}
-                <section>
-                  <div className="flex items-center justify-between mb-4">
-                    <h2 className="text-2xl font-bold flex items-center gap-2">
-                      <Star className="w-6 h-6 text-yellow-400 fill-current" />
-                      Top Rated Steam Hits
-                    </h2>
-                    <button onClick={() => { setSelectedTag(""); setActiveNav("Discover"); }} className="text-sm text-gray-400 hover:text-white transition-colors flex items-center gap-1">
-                      Browse All <ChevronRight className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                    {trendingGames.map((game) => (
-                      <GameCard key={game.id} game={game} />
-                    ))}
-                  </div>
+                  )}
                 </section>
-              </div>
-            </>
+              ) : (
+                <HomeView
+                  recs={liveRecs}
+                  topRated={trendingGames}
+                  loading={recsLoading}
+                  syncing={isSyncing}
+                  onSeeAllRecs={() => openTab("For You")}
+                  onSeeLibrary={() => setActiveNav("Library")}
+                  onBrowse={() => openTab("Discover")}
+                />
+              )}
+            </main>
           )}
 
-          {/* Footer */}
-          <footer className="border-t border-[#2a2d3a] px-6 py-6 text-center text-xs text-gray-600 space-y-2">
-            <div className="flex items-center justify-center gap-6 flex-wrap">
-              <span>🎮 Steam Integration</span>
-              <span className="flex items-center gap-1.5"><BarChart2 className="w-3.5 h-3.5 text-purple-400" /> Hybrid Recommendation Engine</span>
-              <button
-                onClick={() => setShowPrivacyModal(true)}
-                className="flex items-center gap-1 text-gray-400 hover:text-blue-400 transition-colors underline"
-              >
-                <ShieldCheck className="w-3.5 h-3.5 text-blue-400" /> Privacy Policy
-              </button>
-            </div>
-            <div className="text-gray-700">Recommendation btw · Not affiliated with Valve Corporation</div>
+          <footer className="mt-8 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-xs text-dim">
+            <span>Recommendation btw · Not affiliated with Valve Corporation</span>
+            <button onClick={() => setShowPrivacyModal(true)} className="flex items-center gap-1 underline hover:text-white">
+              <ShieldCheck className="w-3.5 h-3.5" /> Privacy Policy
+            </button>
           </footer>
         </div>
-      )}
+      </div>
     </div>
   );
 }

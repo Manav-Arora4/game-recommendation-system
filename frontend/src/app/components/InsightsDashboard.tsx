@@ -57,7 +57,7 @@ export function InsightsDashboard() {
       )}
 
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-[#2a2d3a] pb-6">
+      <div className="flex items-center justify-between border-b border-raised pb-6">
         <div>
           <div className="flex items-center gap-3 mb-1">
             <BarChart2 className="w-8 h-8 text-blue-400" />
@@ -74,7 +74,7 @@ export function InsightsDashboard() {
         <button
           onClick={handleRefresh}
           disabled={loading}
-          className="bg-[#2a2d3a] hover:bg-[#363a4a] text-sm px-4 py-2 rounded flex items-center gap-2 transition-colors border border-gray-700 disabled:opacity-60"
+          className="bg-raised hover:bg-line text-sm px-4 py-2 rounded flex items-center gap-2 transition-colors border border-gray-700 disabled:opacity-60"
         >
           <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-blue-400" : ""}`} />
           {loading ? "Updating..." : "Refresh Stats"}
@@ -83,7 +83,7 @@ export function InsightsDashboard() {
 
       {/* Overview Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="bg-[#171a21] border border-[#2a2d3a] p-5 rounded-lg">
+        <div className="bg-surface border border-raised p-5 rounded-lg">
           <div className="flex items-center justify-between text-gray-400 text-xs mb-2">
             <span>CATALOG SIZE</span>
             <Database className="w-4 h-4 text-blue-400" />
@@ -94,7 +94,7 @@ export function InsightsDashboard() {
           <div className="text-xs text-gray-400 mt-1">Unique Steam Games</div>
         </div>
 
-        <div className="bg-[#171a21] border border-[#2a2d3a] p-5 rounded-lg">
+        <div className="bg-surface border border-raised p-5 rounded-lg">
           <div className="flex items-center justify-between text-gray-400 text-xs mb-2">
             <span>INTERACTION MATRIX</span>
             <Zap className="w-4 h-4 text-purple-400" />
@@ -105,7 +105,7 @@ export function InsightsDashboard() {
           <div className="text-xs text-gray-400 mt-1">Playtime & Review Signals</div>
         </div>
 
-        <div className="bg-[#171a21] border border-[#2a2d3a] p-5 rounded-lg">
+        <div className="bg-surface border border-raised p-5 rounded-lg">
           <div className="flex items-center justify-between text-gray-400 text-xs mb-2">
             <span>HIT RATE @ 20</span>
             <CheckCircle className="w-4 h-4 text-green-400" />
@@ -114,7 +114,7 @@ export function InsightsDashboard() {
           <div className="text-xs text-gray-400 mt-1">Out-of-Sample Holdout</div>
         </div>
 
-        <div className="bg-[#171a21] border border-[#2a2d3a] p-5 rounded-lg">
+        <div className="bg-surface border border-raised p-5 rounded-lg">
           <div className="flex items-center justify-between text-gray-400 text-xs mb-2">
             <span>RECOMMENDATION DIVERSITY</span>
             <Shield className="w-4 h-4 text-yellow-400" />
@@ -129,7 +129,7 @@ export function InsightsDashboard() {
       {/* Hybrid Weight Allocation & ML Engine Details */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Model Weight Distribution */}
-        <div className="bg-[#171a21] border border-[#2a2d3a] p-6 rounded-lg space-y-4">
+        <div className="bg-surface border border-raised p-6 rounded-lg space-y-4">
           <h2 className="text-lg font-semibold flex items-center gap-2">
             <Cpu className="w-5 h-5 text-blue-400" />
             Hybrid Score Weight Breakdown
@@ -144,7 +144,7 @@ export function InsightsDashboard() {
                 <span className="text-blue-400 font-medium">Collaborative Filtering (LightFM BPR Factors)</span>
                 <span className="font-mono text-gray-300">{cfPct}%</span>
               </div>
-              <div className="w-full bg-[#2a2d3a] h-3 rounded-full overflow-hidden">
+              <div className="w-full bg-raised h-3 rounded-full overflow-hidden">
                 <div className="bg-blue-500 h-full rounded-full transition-all duration-500" style={{ width: `${cfPct}%` }}></div>
               </div>
             </div>
@@ -154,7 +154,7 @@ export function InsightsDashboard() {
                 <span className="text-purple-400 font-medium">Content Similarity (MiniLM-L6 FAISS Index)</span>
                 <span className="font-mono text-gray-300">{cbPct}%</span>
               </div>
-              <div className="w-full bg-[#2a2d3a] h-3 rounded-full overflow-hidden">
+              <div className="w-full bg-raised h-3 rounded-full overflow-hidden">
                 <div className="bg-purple-500 h-full rounded-full transition-all duration-500" style={{ width: `${cbPct}%` }}></div>
               </div>
             </div>
@@ -164,7 +164,7 @@ export function InsightsDashboard() {
                 <span className="text-green-400 font-medium">Popularity & Rating Weight</span>
                 <span className="font-mono text-gray-300">{popPct}%</span>
               </div>
-              <div className="w-full bg-[#2a2d3a] h-3 rounded-full overflow-hidden">
+              <div className="w-full bg-raised h-3 rounded-full overflow-hidden">
                 <div className="bg-green-500 h-full rounded-full transition-all duration-500" style={{ width: `${popPct}%` }}></div>
               </div>
             </div>
@@ -172,7 +172,7 @@ export function InsightsDashboard() {
         </div>
 
         {/* Evaluation Metrics Breakdown */}
-        <div className="bg-[#171a21] border border-[#2a2d3a] p-6 rounded-lg space-y-4">
+        <div className="bg-surface border border-raised p-6 rounded-lg space-y-4">
           <h2 className="text-lg font-semibold flex items-center gap-2">
             <Shield className="w-5 h-5 text-green-400" />
             Evaluation Benchmark Metrics
@@ -182,32 +182,32 @@ export function InsightsDashboard() {
           </p>
 
           <div className="grid grid-cols-2 gap-3 pt-2 text-xs">
-            <div className="bg-[#2a2d3a]/60 p-3 rounded border border-gray-800">
+            <div className="bg-raised/60 p-3 rounded border border-gray-800">
               <div className="text-gray-400">Hit Rate @ 20</div>
               <div className="text-base font-bold text-white mt-0.5">{hitRate20}</div>
             </div>
 
-            <div className="bg-[#2a2d3a]/60 p-3 rounded border border-gray-800">
+            <div className="bg-raised/60 p-3 rounded border border-gray-800">
               <div className="text-gray-400">Hit Rate @ 10</div>
               <div className="text-base font-bold text-white mt-0.5">{hitRate10}</div>
             </div>
 
-            <div className="bg-[#2a2d3a]/60 p-3 rounded border border-gray-800">
+            <div className="bg-raised/60 p-3 rounded border border-gray-800">
               <div className="text-gray-400">Recall @ 20</div>
               <div className="text-base font-bold text-white mt-0.5">{recall20}</div>
             </div>
 
-            <div className="bg-[#2a2d3a]/60 p-3 rounded border border-gray-800">
+            <div className="bg-raised/60 p-3 rounded border border-gray-800">
               <div className="text-gray-400">NDCG @ 20</div>
               <div className="text-base font-bold text-white mt-0.5">{ndcg20}</div>
             </div>
 
-            <div className="bg-[#2a2d3a]/60 p-3 rounded border border-gray-800">
+            <div className="bg-raised/60 p-3 rounded border border-gray-800">
               <div className="text-gray-400">MAP @ 20</div>
               <div className="text-base font-bold text-white mt-0.5">{map20}</div>
             </div>
 
-            <div className="bg-[#2a2d3a]/60 p-3 rounded border border-gray-800">
+            <div className="bg-raised/60 p-3 rounded border border-gray-800">
               <div className="text-gray-400">Catalog Coverage</div>
               <div className="text-base font-bold text-blue-400 mt-0.5">{coverage}</div>
             </div>

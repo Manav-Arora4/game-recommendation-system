@@ -1,0 +1,32 @@
+/* Palette: near-black neutral panels, one blue accent, pink for saved games. */
+@theme {
+  --color-ink: #0b0b0d;
+  --color-surface: #131316;
+  --color-raised: #1e1e22;
+  --color-line: #2c2c32;
+  --color-brand: #2774b8;
+  --color-brand-hover: #2f86d0;
+  --color-brand-bright: #54aaf0;
+  --color-heart: #ff4d6d;
+  --color-dim: #9d9ea6;
+  --font-sans: "Nunito", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Anton", "Nunito", sans-serif;
+}
+
+body {
+  background: #000;
+  color: #fff;
+  font-family: var(--font-sans);
+}
+
+/* Flat black behind the window */
+.app-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: #000;
+}
+
+::selection { background: var(--color-brand); color: #fff; }
+:focus-visible { outline: 2px solid var(--color-brand-bright); outline-offset: 2px; }
+* { scrollbar-color: var(--color-line) transparent; }

@@ -42,9 +42,9 @@ Discover AI-powered recommendations tailored to your Steam library!`;
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
-      <div className="bg-[#171a21] border border-[#2a2d3a] rounded-xl max-w-lg w-full shadow-2xl overflow-hidden flex flex-col">
+      <div className="bg-surface border border-raised rounded-xl max-w-lg w-full shadow-2xl overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="bg-[#1a1d29] px-6 py-4 border-b border-[#2a2d3a] flex items-center justify-between">
+        <div className="bg-surface px-6 py-4 border-b border-raised flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-blue-600/20 rounded-lg flex items-center justify-center border border-blue-500/30">
               <Share2 className="w-5 h-5 text-blue-400" />
@@ -56,7 +56,7 @@ Discover AI-powered recommendations tailored to your Steam library!`;
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 text-gray-400 hover:text-white bg-[#2a2d3a] hover:bg-[#363a4a] rounded transition-colors"
+            className="p-1.5 text-gray-400 hover:text-white bg-raised hover:bg-line rounded transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -64,7 +64,7 @@ Discover AI-powered recommendations tailored to your Steam library!`;
 
         {/* Shareable Card Preview */}
         <div className="p-6 space-y-6">
-          <div className="bg-gradient-to-br from-blue-950/60 via-[#171a21] to-purple-950/40 p-6 rounded-xl border border-blue-500/30 space-y-5 shadow-inner">
+          <div className="bg-gradient-to-br from-blue-950/60 via-surface to-purple-950/40 p-6 rounded-xl border border-blue-500/30 space-y-5 shadow-inner">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center font-bold text-lg text-white">
@@ -83,28 +83,28 @@ Discover AI-powered recommendations tailored to your Steam library!`;
             </div>
 
             <div className="grid grid-cols-2 gap-3 pt-2">
-              <div className="bg-[#171a21]/90 p-3 rounded-lg border border-[#2a2d3a]">
+              <div className="bg-surface/90 p-3 rounded-lg border border-raised">
                 <div className="text-[10px] text-gray-400">TOTAL PLAYTIME</div>
                 <div className="text-lg font-bold text-blue-400">{totalHours} hrs</div>
               </div>
 
-              <div className="bg-[#171a21]/90 p-3 rounded-lg border border-[#2a2d3a]">
+              <div className="bg-surface/90 p-3 rounded-lg border border-raised">
                 <div className="text-[10px] text-gray-400">GAMES OWNED</div>
                 <div className="text-lg font-bold text-white">{totalGames}</div>
               </div>
 
-              <div className="bg-[#171a21]/90 p-3 rounded-lg border border-[#2a2d3a]">
+              <div className="bg-surface/90 p-3 rounded-lg border border-raised">
                 <div className="text-[10px] text-gray-400">TOP GENRE</div>
                 <div className="text-sm font-bold text-purple-400 truncate">{topGenre}</div>
               </div>
 
-              <div className="bg-[#171a21]/90 p-3 rounded-lg border border-[#2a2d3a]">
+              <div className="bg-surface/90 p-3 rounded-lg border border-raised">
                 <div className="text-[10px] text-gray-400">MOST PLAYED</div>
                 <div className="text-sm font-bold text-green-400 truncate">{mostPlayed}</div>
               </div>
             </div>
 
-            <div className="pt-2 border-t border-[#2a2d3a]/60 text-[11px] text-gray-400 flex items-center justify-between">
+            <div className="pt-2 border-t border-raised/60 text-[11px] text-gray-400 flex items-center justify-between">
               <span className="flex items-center gap-1">
                 <Cpu className="w-3 h-3 text-blue-400" /> Recommendation btw Engine
               </span>
@@ -114,11 +114,11 @@ Discover AI-powered recommendations tailored to your Steam library!`;
         </div>
 
         {/* Footer Actions */}
-        <div className="bg-[#1a1d29] px-6 py-4 border-t border-[#2a2d3a] flex items-center justify-between">
+        <div className="bg-surface px-6 py-4 border-t border-raised flex items-center justify-between">
           <span className="text-xs text-gray-400">Copy profile summary to clipboard</span>
           <button
             onClick={handleCopy}
-            className="bg-blue-600 hover:bg-blue-700 text-white font-medium px-5 py-2.5 rounded-lg text-sm transition-colors flex items-center gap-2 shadow-lg shadow-blue-900/30"
+            className="bg-brand hover:bg-brand-hover text-white font-medium px-5 py-2.5 rounded-lg text-sm transition-colors flex items-center gap-2 shadow-lg shadow-blue-900/30"
           >
             {copied ? <Check className="w-4 h-4 text-green-300" /> : <Copy className="w-4 h-4" />}
             {copied ? "Copied to Clipboard!" : "Copy Share Link"}
