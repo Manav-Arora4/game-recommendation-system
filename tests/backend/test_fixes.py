@@ -283,3 +283,13 @@ def test_player_table_finds_games_liked_together(tmp_path):
     assert list(table.scores_for([(10, 5.0)])) == [20]
     assert table.strongest_source(20, [(30, 100.0), (10, 1.0)]) == 10
     assert table.scores_for([(999, 5.0)]) == {}
+
+
+def test_server_runs_the_measured_weights(monkeypatch):
+    from backend.config import Settings
+    from ml.config import HYBRID
+
+    for name in ("CF_WEIGHT", "CB_WEIGHT", "POP_WEIGHT"):
+        monkeypatch.delenv(name, raising=False)
+    s = Settings(_env_file=None)
+    assert (s.CF_WEIGHT, s.CB_WEIGHT, s.POP_WEIGHT) == (HYBRID.cf_weight, HYBRID.cb_weight, HYBRID.pop_weight)

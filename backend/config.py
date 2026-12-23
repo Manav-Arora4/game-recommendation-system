@@ -12,6 +12,8 @@ from typing import List, Optional
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import field_validator
 
+from ml.config import HYBRID
+
 log = logging.getLogger(__name__)
 
 # Secrets that are published in this repo, so anyone could sign tokens with them
@@ -74,9 +76,9 @@ class Settings(BaseSettings):
     STEAM_API_BASE: str = "https://api.steampowered.com"
 
     # ─── ML (Optimal Ablation Stage 4) ──────────────────────────────────────────
-    CF_WEIGHT: float = 0.65
-    CB_WEIGHT: float = 0.35
-    POP_WEIGHT: float = 0.00
+    CF_WEIGHT: float = HYBRID.cf_weight
+    CB_WEIGHT: float = HYBRID.cb_weight
+    POP_WEIGHT: float = HYBRID.pop_weight
     TOP_N_RECOMMENDATIONS: int = 20
     USE_GPU: bool = False                  # Free tier: CPU only
 
