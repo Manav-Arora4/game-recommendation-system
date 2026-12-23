@@ -51,7 +51,7 @@ from ml.config import (
 from ml.content_based import (
     build_cb_score_map,
     load_content_artifacts,
-    load_faiss_index,
+    ExactIndex,
     recommend_from_library,
     recommend_from_seeds,
 )
@@ -336,8 +336,10 @@ class HybridRecommender:
         log.info("Loading HybridRecommender artifacts ...")
         try:
             # 1. Collaborative filtering
-            from ml.collaborative import load_collaborative_model
-            self._lightfm_model, self._item_features = load_collaborative_model()
+            # Only useful with the interaction matrix, so otherwise leave it on disk
+            if INTERACTION_MATRIX_PATH.exists():
+                from ml.collaborative import load_collaborative_model
+                self._lightfm_model, self._item_features = load_collaborative_model()
 
             # 2. ID maps
             if USER_ID_MAP_PATH.exists():
@@ -362,10 +364,13 @@ class HybridRecommender:
                 self._game_id_to_embed_idx,
                 self._embed_idx_to_game_id,
             ) = load_content_artifacts()
-            self._faiss_index = load_faiss_index()
+            self._faiss_index = ExactIndex(self._embeddings)
 
             # 5. Games DataFrame
             self._games_df = with_list_tags(pd.read_parquet(str(GAMES_FEATURES_PATH)))
+            # The long text was only needed to build the embeddings
+            if "description" in self._games_df:
+                self._games_df["description"] = self._games_df["description"].str.slice(0, 200)
 
             # 6. Popularity + Hybrid rankers
             self._popularity_ranker = PopularityRanker()

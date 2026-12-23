@@ -65,8 +65,9 @@ export default function App() {
       image: r.artwork?.header || `https://cdn.cloudflare.steamstatic.com/steam/apps/${r.app_id}/header.jpg`,
       rating: r.game?.positive_ratio ? r.game.positive_ratio / 20 : 4.5,
       tags: r.game?.tags?.slice(0, 3) || [],
-      matchPercent: Math.round(r.match_pct || r.hybrid_score * 100),
-      confidence: (r.hybrid_score > 0.8 ? "High" : "Medium") as any,
+      // Popular picks for an empty library have no seed game, so there is nothing to match
+      matchPercent: r.seed_game_id ? Math.round(r.match_pct) : undefined,
+      confidence: r.seed_game_id ? ((r.hybrid_score > 0.8 ? "High" : "Medium") as any) : undefined,
       reasonRecommended: r.explanation || "Recommended by Hybrid ML Engine",
     }));
   };

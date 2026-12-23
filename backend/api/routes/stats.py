@@ -4,61 +4,41 @@ Stats Routes
 GET /stats → system-level statistics (catalog size, model status, etc.)
 """
 
-import json
-import logging
-from pathlib import Path
-
+import pandas as pd
 from fastapi import APIRouter, Request
 
-from backend.config import get_settings
 from backend.schemas.schemas import SystemStats
-from ml.config import Schema, GAME_ID_MAP_PATH, USER_ID_MAP_PATH, INTERACTION_MATRIX_PATH
+from ml.config import Schema
 
-log = logging.getLogger(__name__)
 router = APIRouter()
-settings = get_settings()
 
 
 @router.get("", response_model=SystemStats, summary="System statistics")
 async def get_stats(request: Request):
-    """Returns model status, catalog size, and evaluation metrics."""
+    """Returns what the running recommender is actually using."""
     try:
         rec = request.app.state.get_recommender()
-        models_loaded = True
-        total_games = len(rec._game_id_map) if rec._game_id_map else 0
-        total_users = rec._interaction_matrix.shape[0] if rec._interaction_matrix is not None else 0
-        total_interactions = rec._interaction_matrix.nnz if rec._interaction_matrix is not None else 0
-        cf_w = float(getattr(rec, "cf_weight", settings.CF_WEIGHT))
-        cb_w = float(getattr(rec, "cb_weight", settings.CB_WEIGHT))
-        pop_w = float(getattr(rec, "pop_weight", settings.POP_WEIGHT))
+        games = rec._games_df
     except Exception:
-        models_loaded = False
-        total_games = 0
-        total_users = 0
-        total_interactions = 0
-        cf_w = settings.CF_WEIGHT
-        cb_w = settings.CB_WEIGHT
-        pop_w = settings.POP_WEIGHT
+        games = None
 
-    # Load evaluation metrics if available
-    metrics = None
-    metrics_path = Path("models") / "evaluation_metrics.json"
-    if metrics_path.exists():
-        try:
-            with open(metrics_path) as f:
-                metrics = json.load(f)
-        except Exception:
-            pass
+    if games is None:
+        return SystemStats(models_loaded=False, total_games_in_catalog=0, recommendable_games=0,
+                           unique_tags=Schema.UNIQUE_TAGS, newest_release=None, uses_player_data=False,
+                           content_weight=0, popularity_weight=0)
 
+    from ml.predict import MIN_REC_REVIEWS
+
+    uses_players = rec._interaction_matrix is not None
+    newest = pd.to_datetime(games["date_release"]).max() if "date_release" in games else None
     return SystemStats(
-        total_games_in_catalog=total_games or Schema.UNIQUE_TAGS,
-        total_users_in_matrix=total_users,
-        total_interactions=total_interactions,
-        model_version="v1.0",
-        models_loaded=models_loaded,
-        unique_tags=Schema.UNIQUE_TAGS,
-        cf_weight=cf_w,
-        cb_weight=cb_w,
-        pop_weight=pop_w,
-        evaluation_metrics=metrics,
+        models_loaded=True,
+        total_games_in_catalog=len(games),
+        recommendable_games=int((games["user_reviews"] >= MIN_REC_REVIEWS).sum()),
+        unique_tags=len({t for tags in games["tags"] for t in tags}),
+        newest_release=None if newest is None or pd.isna(newest) else newest.date().isoformat(),
+        uses_player_data=uses_players,
+        # Without player data the ranking is text similarity plus popularity (see predict.py)
+        content_weight=rec.cb_weight if uses_players else 0.7,
+        popularity_weight=rec.pop_weight if uses_players else 0.3,
     )

@@ -52,18 +52,28 @@ def load_content_artifacts() -> Tuple[np.ndarray, Dict[int, int], Dict[int, int]
     return embeddings, game_id_to_idx, idx_to_game_id
 
 
-def load_faiss_index():
+class ExactIndex:
     """
-    Build an exact search index from the embeddings.
+    Exact inner-product search over the embeddings themselves.
 
-    Building it takes under a second, so it is not stored as a second large file.
+    A FAISS flat index gives the same results but keeps its own copy of every
+    vector, which does not fit in a 512 MB server.
     """
-    import faiss
-    embeddings = np.load(str(GAME_EMBEDDINGS_PATH)).astype(np.float32)
-    index = faiss.IndexFlatIP(embeddings.shape[1])
-    index.add(embeddings)
-    log.info(f"FAISS index built: {index.ntotal:,} vectors.")
-    return index
+
+    def __init__(self, embeddings: np.ndarray):
+        self.embeddings = embeddings
+        self.ntotal = len(embeddings)
+
+    def search(self, queries: np.ndarray, k: int):
+        scores = queries @ self.embeddings.T
+        top = np.argpartition(-scores, k - 1, axis=1)[:, :k]
+        order = np.argsort(-np.take_along_axis(scores, top, axis=1), axis=1)
+        top = np.take_along_axis(top, order, axis=1)
+        return np.take_along_axis(scores, top, axis=1), top
+
+
+def load_faiss_index():
+    return ExactIndex(load_content_artifacts()[0])
 
 
 # ─── Core similarity functions ────────────────────────────────────────────────

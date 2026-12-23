@@ -68,38 +68,33 @@ async def search_games(
     if cached:
         return GameSearchResponse(**cached)
 
-    df = gdf.copy()
+    # Narrow down with a mask and copy only the page that is returned:
+    # copying the whole catalog per request does not fit in a 512 MB server
+    keep = pd.Series(True, index=gdf.index)
 
     # Text search on title
     if q.strip():
-        mask = df["title"].str.contains(q.strip(), case=False, na=False)
-        df = df[mask]
+        keep &= gdf["title"].str.contains(q.strip(), case=False, na=False, regex=False)
 
     # Tag filter
     if tags:
-        def has_all_tags(tag_list, required):
-            if not isinstance(tag_list, list):
-                return False
-            return all(t in tag_list for t in required)
-        df = df[df["tags"].apply(lambda tl: has_all_tags(tl, tags))]
+        keep &= gdf["tags"].map(lambda have: isinstance(have, list) and all(t in have for t in tags))
 
     # Numeric filters
     if min_positive_ratio is not None:
-        df = df[df["positive_ratio"] >= min_positive_ratio]
+        keep &= gdf["positive_ratio"] >= min_positive_ratio
     if max_price is not None:
-        df = df[df["price_final"] <= max_price]
+        keep &= gdf["price_final"] <= max_price
     if rating:
-        df = df[df["rating"] == rating]
+        keep &= gdf["rating"] == rating
 
-    total = len(df)
+    total = int(keep.sum())
     total_pages = max(1, (total + page_size - 1) // page_size)
 
     # Best rated first, allowing for how many people reviewed each game
-    df = df.loc[weighted_rating(df).sort_values(ascending=False).index]
-
-    # Paginate
+    scores = weighted_rating(gdf[["positive_ratio", "user_reviews"]])[keep]
     start = (page - 1) * page_size
-    page_df = df.iloc[start: start + page_size]
+    page_df = gdf.loc[scores.sort_values(ascending=False).index[start: start + page_size]]
 
     results = []
     for _, row in page_df.iterrows():

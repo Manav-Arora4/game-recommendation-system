@@ -1,5 +1,7 @@
 """Keep the `tags` column as plain Python lists."""
 
+import sys
+
 import numpy as np
 import pandas as pd
 
@@ -11,5 +13,8 @@ def with_list_tags(df: pd.DataFrame) -> pd.DataFrame:
     right after reading.
     """
     if "tags" in df.columns:
-        df["tags"] = df["tags"].apply(lambda t: t.tolist() if isinstance(t, np.ndarray) else t)
+        # The same few hundred tag names repeat across every game, so keep one copy of each
+        df["tags"] = df["tags"].apply(
+            lambda t: [sys.intern(str(tag)) for tag in t] if isinstance(t, (list, np.ndarray)) else t
+        )
     return df

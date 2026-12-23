@@ -179,13 +179,11 @@ class SyncResponse(BaseModel):
 # ─── Stats ────────────────────────────────────────────────────────────────────
 
 class SystemStats(BaseModel):
-    total_games_in_catalog: int
-    total_users_in_matrix: int
-    total_interactions: int
-    model_version: str
     models_loaded: bool
+    total_games_in_catalog: int
+    recommendable_games: int
     unique_tags: int
-    cf_weight: float = 0.50
-    cb_weight: float = 0.30
-    pop_weight: float = 0.20
-    evaluation_metrics: Optional[Dict[str, float]] = None
+    newest_release: Optional[str]
+    uses_player_data: bool
+    content_weight: float
+    popularity_weight: float
