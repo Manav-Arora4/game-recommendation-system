@@ -55,6 +55,7 @@ from ml.content_based import (
     recommend_from_library,
     recommend_from_seeds,
 )
+from ml.neighbors import NEIGHBORS_PATH, Neighbors
 from ml.ranking import HybridRanker, PopularityRanker, weighted_rating
 from ml.tags import with_list_tags
 
@@ -65,6 +66,11 @@ MIN_CF_INTERACTIONS = 3
 
 # Games with fewer reviews than this stay searchable but are not recommended
 MIN_REC_REVIEWS = 50
+
+# The reviews behind the player-based table stop here. Newer games can only be
+# matched by description, so every Nth pick is reserved for one of them.
+PLAYER_DATA_END = "2023-01-01"
+NEW_GAME_EVERY = 5
 
 
 # ─── Data classes ─────────────────────────────────────────────────────────────
@@ -136,13 +142,10 @@ class ExplanationGenerator:
       - Cold-start: "Trending and well-reviewed — explore something new"
     """
 
-    # CF-based templates (behavioral similarity signal)
+    # Player-based templates: the seed is the owned game that contributed most
     CF_TEMPLATES = [
-        "Players who loved {seed} also recommend this",
-        "Fans of {seed} consistently enjoy this game",
-        "This is a favorite among players with similar taste to yours",
-        "Players who put {hours}+ hours into {seed} love this",
-        "Highly recommended by players who share your gaming profile",
+        "People who liked {seed} also liked this",
+        "Popular with players who enjoyed {seed}",
     ]
 
     # CB-based templates (content/tag similarity signal)
@@ -234,40 +237,28 @@ class ExplanationGenerator:
         pos_ratio = self._positive_ratio(rec_app_id)
         review_count = self._review_count(rec_app_id)
 
-        # Determine which signal was most influential
-        dominant = max(
-            [("cf", cf_score), ("cb", cb_score), ("pop", pop_score)],
-            key=lambda x: x[1],
-        )[0]
+        # Determine which signal was most influential. Nearly every candidate is
+        # fairly popular, so popularity only explains a pick nothing else found.
+        if cf_score <= 0 and cb_score <= 0:
+            dominant = "pop"
+        else:
+            dominant = "cf" if cf_score > 0 else "cb"
 
         # Cold-start path
-        if user_context.is_cold_start or dominant == "pop":
+        if dominant == "pop":
             template = self._rng.choice(self.COLD_TEMPLATES)
             text = template.format(
                 tag1=tag1,
                 positive_ratio=pos_ratio,
                 review_count=review_count,
             )
-            return text, "cold_start" if user_context.is_cold_start else "pop"
+            return text, "pop"
 
         seed_title = self._game_title(seed_game_id) if seed_game_id else None
 
-        # Get hours for the seed game from context
-        seed_hours = 0
-        if seed_game_id:
-            for gid, hrs in user_context.owned_games:
-                if gid == seed_game_id:
-                    seed_hours = int(hrs)
-                    break
-
         if dominant == "cf" and seed_title:
             template = self._rng.choice(self.CF_TEMPLATES)
-            text = template.format(
-                seed=seed_title,
-                hours=seed_hours if seed_hours > 10 else 50,
-                tag1=tag1,
-            )
-            return text, "cf"
+            return template.format(seed=seed_title), "cf"
 
         if dominant == "cb" and seed_title:
             template = self._rng.choice(self.CB_TEMPLATES)
@@ -325,6 +316,7 @@ class HybridRecommender:
         self._popularity_ranker: Optional[PopularityRanker] = None
         self._hybrid_ranker: Optional[HybridRanker] = None
         self._explanation_gen: Optional[ExplanationGenerator] = None
+        self._neighbors: Optional[Neighbors] = None
         self._loaded = False
 
     def load(self) -> None:
@@ -340,6 +332,9 @@ class HybridRecommender:
             if INTERACTION_MATRIX_PATH.exists():
                 from ml.collaborative import load_collaborative_model
                 self._lightfm_model, self._item_features = load_collaborative_model()
+
+            if NEIGHBORS_PATH.exists():
+                self._neighbors = Neighbors(NEIGHBORS_PATH)
 
             # 2. ID maps
             if USER_ID_MAP_PATH.exists():
@@ -481,41 +476,12 @@ class HybridRecommender:
 
         excluded = user_context.excluded_app_ids | set(user_context.owned_app_ids)
 
-        # ── Step 1: Get CF candidates ─────────────────────────────────────────
+        # ── Step 1: Games liked by people who liked the same things ──────────
         cf_scores: Dict[int, float] = {}
-        cf_available = False
-
-        user_internal_id = self._user_id_map.get(user_context.user_id) \
-            if user_context.user_id else None
-
-        if user_internal_id is not None and not user_context.is_cold_start:
-            from ml.collaborative import get_top_k_for_user
-            n_items = self._interaction_matrix.shape[1]
-
-            # Convert owned app_ids to matrix column indices for exclusion
-            owned_col_ids = np.array([
-                self._game_id_map[aid]
-                for aid in user_context.owned_app_ids
-                if aid in self._game_id_map
-            ], dtype=np.int32)
-
-            # Retrieve top-200 CF candidates (wide pool before hybrid re-ranking)
-            cf_top_indices, cf_top_scores = get_top_k_for_user(
-                self._lightfm_model,
-                user_internal_id,
-                n_items,
-                top_k=200,
-                exclude_item_ids=owned_col_ids,
-                item_features=self._item_features,
-            )
-
-            cf_scores = {
-                self._idx_to_game_id[int(idx)]: float(score)
-                for idx, score in zip(cf_top_indices, cf_top_scores)
-                if int(idx) in self._idx_to_game_id
-                and self._idx_to_game_id[int(idx)] not in excluded
-            }
-            cf_available = len(cf_scores) > 0
+        if self._neighbors is not None:
+            cf_scores = self._neighbors.scores_for(user_context.owned_games)
+            cf_scores = {k: v for k, v in cf_scores.items() if k not in excluded and k in self._game_id_to_embed_idx}
+        cf_available = bool(cf_scores)
 
         # ── Step 2: Get CB candidates ─────────────────────────────────────────
         cb_recs = recommend_from_library(
@@ -566,6 +532,9 @@ class HybridRecommender:
             games_df=self._games_df,
         )
 
+        if cf_available:
+            ranked = self._add_new_games(ranked, all_candidates, cb_scores, n + offset)
+
         # ── Step 5: Build explanations ────────────────────────────────────────
         # Find seed games: the top 3 most-played games that appear in CB seeds
         seed_game_ids = [g[0] for g in user_context.top_played_games[:3]]
@@ -590,6 +559,8 @@ class HybridRecommender:
         for item in ranked[offset : offset + n]:
             app_id = item["app_id"]
             seed_id = seed_rec_map.get(app_id) or (seed_game_ids[0] if seed_game_ids else None)
+            if item["cf_score"] > 0:
+                seed_id = self._neighbors.strongest_source(app_id, user_context.owned_games) or seed_id
 
             explanation, exp_type = self._explanation_gen.generate(
                 rec_app_id=app_id,
@@ -616,6 +587,27 @@ class HybridRecommender:
         elapsed_ms = (time.time() - t0) * 1000
         log.info(f"recommend() completed in {elapsed_ms:.1f}ms for {len(results)} recs (offset={offset})")
         return results
+
+    def _add_new_games(self, ranked: List[Dict], candidates: List[int], cb_scores: Dict[int, float], n: int) -> List[Dict]:
+        """Give every NEW_GAME_EVERY-th place to a game too new for the player data."""
+        games = self._games_df
+        new = games.loc[
+            games["app_id"].isin(candidates) & (games["date_release"].astype(str) >= PLAYER_DATA_END), "app_id"
+        ].tolist()
+        by_content = HybridRanker(self._popularity_ranker, 0.0, 0.7, 0.3, self.diversity_factor)
+        fresh = by_content.rank(new, {}, cb_scores, top_n=n, games_df=games)
+
+        fresh_ids = {item["app_id"] for item in fresh}
+        rest = iter(item for item in ranked if item["app_id"] not in fresh_ids)
+        fresh_iter = iter(fresh)
+        merged: List[Dict] = []
+        while len(merged) < n:
+            reserved = NEW_GAME_EVERY and (len(merged) + 1) % NEW_GAME_EVERY == 0
+            item = next(fresh_iter if reserved else rest, None) or next(rest if reserved else fresh_iter, None)
+            if item is None:
+                break
+            merged.append({**item, "rank": len(merged) + 1})
+        return merged
 
     def _popularity_fallback(
         self,

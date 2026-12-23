@@ -88,7 +88,7 @@ async def cache_delete(key: str, redis: Optional[aioredis.Redis]) -> None:
 
 
 def rec_cache_key(steam_id: str) -> str:
-    return f"recs:v1:{steam_id}"
+    return f"recs:v2:{steam_id}"
 
 
 async def cache_delete_recs(steam_id: str, redis: Optional[aioredis.Redis]) -> None:
