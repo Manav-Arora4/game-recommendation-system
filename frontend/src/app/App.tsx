@@ -4,6 +4,7 @@ import {
 } from "lucide-react";
 import { GameCard, Game } from "./components/GameCard";
 import { HomeView } from "./components/HomeView";
+import { FavouritesPicker } from "./components/FavouritesPicker";
 import { OnboardingPanel } from "./components/OnboardingPanel";
 import { SearchCatalog } from "./components/SearchCatalog";
 import { SteamLibraryView } from "./components/SteamLibraryView";
@@ -326,6 +327,13 @@ export default function App() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
               >
+              {(activeNav === "Home" || activeNav === "For You") &&
+                !recsLoading && !isSyncing && liveRecs.length > 0 &&
+                liveRecs.every((g) => g.matchPercent === undefined) && (
+                  <div className="mb-5">
+                    <FavouritesPicker onDone={() => loadRecs(true, 0)} />
+                  </div>
+                )}
               {isSyncing && (
                 <div role="status" className="mb-4 flex items-center gap-3 rounded-xl bg-surface px-4 py-3 text-sm text-brand-bright">
                   <RefreshCw className="w-4 h-4 animate-spin" /> Syncing your Steam library…

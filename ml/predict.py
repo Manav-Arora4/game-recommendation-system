@@ -149,9 +149,9 @@ class ExplanationGenerator:
     CB_TEMPLATES = [
         "Similar to {seed} — shares {tag1} and {tag2} gameplay",
         "Matches your interest in {tag1} games",
-        "Because you play {tag1} games like {seed}",
+        "More {tag1}, like {seed}",
         "Same mechanics and genre as {seed}",
-        "Features {tag1} gameplay you enjoy based on your library",
+        "A {tag1} pick close to {seed}",
     ]
 
     # Popularity-based templates

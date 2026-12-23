@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 from backend.api.routes import auth
+from backend.api.deps import get_recommender
 from backend.cache.redis_client import cache_delete_recs
 from backend.config import Settings, get_settings
 from backend.database import Base, get_db
@@ -236,3 +237,25 @@ def test_top_today_skips_thinly_reviewed_games(monkeypatch):
     body = TestClient(app).get("/games/top-today").json()
     assert body["source"] == "today"
     assert [g["title"] for g in body["results"]] == ["Huge", "Loved"]
+
+
+def test_favourites_seed_recommendations_and_saved_games_are_left_out(client):
+    seen = {}
+
+    class Recorder:
+        _games_df = None
+
+        def recommend(self, context, n=20, offset=0):
+            seen["owned"] = dict(context.owned_games)
+            seen["excluded"] = context.excluded_app_ids
+            return []
+
+    client.app.dependency_overrides[get_recommender] = lambda: Recorder()
+    token = client.post("/auth/steam/connect_id", json={"steam_id": "demo"}).json()["access_token"]
+    auth_header = {"Authorization": f"Bearer {token}"}
+    for app_id, kind in [(1, "like"), (2, "play_later"), (3, "not_interested")]:
+        assert client.post("/feedback", json={"app_id": app_id, "feedback_type": kind}, headers=auth_header).status_code == 200
+
+    assert client.post("/recommendations", headers=auth_header).status_code == 200
+    assert seen["owned"][1] == 30.0
+    assert seen["excluded"] == {2, 3}

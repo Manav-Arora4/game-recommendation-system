@@ -28,6 +28,8 @@ from backend.services.artwork_service import generate_steam_artwork_urls
 
 log = logging.getLogger(__name__)
 router = APIRouter()
+# Playtime a liked game counts as
+LIKED_HOURS = 30.0
 settings = get_settings()
 
 
@@ -67,18 +69,24 @@ async def get_recommendations(
     )
     library = lib_result.scalars().all()
 
-    # Get disliked / not-interested games to exclude
     feedback_result = await db.execute(
-        select(UserFeedback).where(
-            UserFeedback.user_id == current_user.id,
-            UserFeedback.feedback_type.in_(["dislike", "not_interested"]),
-        )
+        select(UserFeedback).where(UserFeedback.user_id == current_user.id)
     )
-    excluded = {row.app_id for row in feedback_result.scalars().all()}
+    feedback = feedback_result.scalars().all()
+
+    # Disliked games are left out; so are saved ones, which the wishlist already shows
+    excluded = {f.app_id for f in feedback if f.feedback_type in ("dislike", "not_interested", "play_later")}
 
     from ml.predict import UserContext
 
     owned_games = [(e.app_id, (e.playtime_forever or 0) / 60.0) for e in library]
+
+    # Favourites count like a well-played game, whether or not they are in the library
+    hours = dict(owned_games)
+    for f in feedback:
+        if f.feedback_type == "like":
+            hours[f.app_id] = max(hours.get(f.app_id, 0.0), LIKED_HOURS)
+    owned_games = list(hours.items())
 
     top_played = sorted(owned_games, key=lambda x: x[1], reverse=True)[:10]
 
