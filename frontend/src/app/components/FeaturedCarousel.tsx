@@ -27,11 +27,11 @@ export function FeaturedCarousel({ games, loading }: FeaturedCarouselProps) {
     return () => clearInterval(timer);
   }, [slides.length, paused]);
 
-  const frame = "relative h-[340px] xl:h-[390px] overflow-hidden rounded-2xl bg-surface";
+  const frame = "relative overflow-hidden rounded-2xl bg-surface";
 
   if (!game) {
     return (
-      <div className={`${frame} flex items-center justify-center gap-3 text-dim`}>
+      <div className={`${frame} min-h-[340px] flex items-center justify-center gap-3 text-dim`}>
         {loading ? (
           <>
             <Loader2 className="w-5 h-5 animate-spin" /> Finding your games…
@@ -54,19 +54,28 @@ export function FeaturedCarousel({ games, loading }: FeaturedCarouselProps) {
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
-      <SteamImage
-        key={`art-${game.id}`}
-        appId={game.id}
-        artworkType="hero"
-        alt=""
-        loading="eager"
-        className="slow-zoom absolute inset-0 w-full h-full object-cover"
-      />
-      <div className="absolute inset-0 bg-gradient-to-r from-ink/85 via-ink/35 to-transparent" />
-      <div className="absolute inset-0 bg-gradient-to-t from-ink/70 via-transparent to-transparent" />
-
+      <div className="relative aspect-[1920/620] overflow-hidden">
+        {/* Art that is not banner-shaped keeps its own shape over a blurred copy of itself */}
+        <SteamImage
+          key={`blur-${game.id}`}
+          appId={game.id}
+          artworkType="hero"
+          alt=""
+          aria-hidden="true"
+          loading="eager"
+          className="absolute inset-0 w-full h-full object-cover blur-2xl opacity-50"
+        />
+        <SteamImage
+          key={`art-${game.id}`}
+          appId={game.id}
+          artworkType="hero"
+          alt=""
+          loading="eager"
+          className="relative w-full h-full object-contain"
+        />
+      </div>
       {game.matchPercent !== undefined && (
-        <span className="absolute top-4 left-4">
+        <span className="absolute top-2 left-2 sm:top-4 sm:left-4">
           <ProgressRing key={game.id} value={game.matchPercent} />
         </span>
       )}
@@ -77,7 +86,7 @@ export function FeaturedCarousel({ games, loading }: FeaturedCarouselProps) {
           setSavedTick((t) => t + 1);
         }}
         aria-label={saved ? `${game.title} is saved` : `Save ${game.title}`}
-        className="absolute top-4 right-4 grid place-items-center w-11 h-11 rounded-xl bg-ink/75 hover:bg-ink"
+        className="absolute top-2 right-2 sm:top-4 sm:right-4 grid place-items-center w-11 h-11 rounded-xl bg-ink/75 hover:bg-ink"
       >
         <Heart className={`w-5 h-5 ${saved ? "fill-heart text-heart" : "text-white"}`} />
       </button>
@@ -87,7 +96,7 @@ export function FeaturedCarousel({ games, loading }: FeaturedCarouselProps) {
         variants={stagger}
         initial="hidden"
         animate="show"
-        className="absolute inset-x-0 bottom-0 p-6 sm:p-7 max-w-xl"
+        className="p-5 sm:p-6"
       >
         <motion.div variants={rise} className="flex flex-wrap items-center gap-3 mb-3">
           <a
@@ -99,7 +108,7 @@ export function FeaturedCarousel({ games, loading }: FeaturedCarouselProps) {
             <ExternalLink className="w-4 h-4" /> View on Steam
           </a>
           {game.tags?.slice(0, 3).map((tag) => (
-            <span key={tag} className="rounded-full border border-white/50 px-3 py-1 text-xs font-semibold">
+            <span key={tag} className="rounded-full border border-white/30 px-3 py-1 text-xs font-semibold">
               {tag}
             </span>
           ))}
@@ -111,7 +120,7 @@ export function FeaturedCarousel({ games, loading }: FeaturedCarouselProps) {
       </motion.div>
 
       {slides.length > 1 && (
-        <div className="absolute top-[72px] right-4 sm:top-auto sm:bottom-5 sm:right-5 flex gap-2">
+        <div className="flex justify-end gap-2 px-5 pb-4 sm:absolute sm:bottom-5 sm:right-5 sm:p-0">
           <button onClick={() => step(-1)} aria-label="Previous game" className={round}>
             <ChevronLeft className="w-5 h-5" />
           </button>

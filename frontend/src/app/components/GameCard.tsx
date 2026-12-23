@@ -62,19 +62,13 @@ export function GameCard({ game, size = "medium", artworkType = "header", onHide
       onMouseMove={trackMouse}
       className="spotlight h-full bg-surface rounded-2xl overflow-hidden group cursor-pointer transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl hover:shadow-black/60"
     >
-      <div className={`relative overflow-hidden ${size === "small" ? "h-32" : "h-48"}`}>
+      <div className="relative aspect-[460/215]">
         <SteamImage
           appId={game.id}
-          artworkType={artworkType}
-          fallbackUrl={game.image}
+          artworkType="header"
           alt={game.title}
-          className="w-full h-full object-cover transition-transform group-hover:scale-110"
+          className="w-full h-full object-contain"
         />
-        {game.matchPercent !== undefined && (
-          <div className="absolute top-2 left-2 bg-blue-600/90 backdrop-blur-sm px-2 py-1 rounded text-sm font-semibold">
-            {game.matchPercent}% Match
-          </div>
-        )}
         {game.alreadyOwned && (
           <div className="absolute top-2 right-2 bg-green-700/90 backdrop-blur-sm px-2 py-1 rounded text-xs flex items-center gap-1">
             <CheckCircle className="w-3 h-3" />
@@ -83,6 +77,11 @@ export function GameCard({ game, size = "medium", artworkType = "header", onHide
         )}
       </div>
       <div className="p-3">
+        {game.matchPercent !== undefined && (
+          <span className="mb-2 inline-block rounded-full bg-brand px-2.5 py-0.5 text-xs font-bold">
+            {game.matchPercent}% match
+          </span>
+        )}
         <h3 className={`mb-2 ${size === "small" ? "text-sm" : "text-base"} truncate font-medium`}>
           {game.title}
         </h3>

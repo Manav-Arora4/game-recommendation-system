@@ -186,3 +186,24 @@ def test_steam_checks_the_backend_and_returns_to_the_website(client, monkeypatch
 
     callback = client.get("/auth/steam/callback", follow_redirects=False)
     assert callback.headers["location"].startswith("https://site.example.com/#token=")
+
+
+def test_banner_redirects_for_catalog_games_only(monkeypatch):
+    import pandas as pd
+    from fastapi import FastAPI
+
+    from backend.api.routes import games
+
+    app = FastAPI()
+    app.include_router(games.router, prefix="/games")
+
+    class Catalog:
+        _games_df = pd.DataFrame({"app_id": [10]})
+
+    app.state.get_recommender = lambda: Catalog()
+    monkeypatch.setitem(games._banners, 10, "https://example.com/shot.jpg")
+    web = TestClient(app)
+
+    found = web.get("/games/10/banner", follow_redirects=False)
+    assert found.headers["location"] == "https://example.com/shot.jpg"
+    assert web.get("/games/11/banner", follow_redirects=False).status_code == 404

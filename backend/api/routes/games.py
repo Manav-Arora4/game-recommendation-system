@@ -4,14 +4,17 @@ Games Routes
 GET  /games/search       → full-text + filter search
 GET  /games/{app_id}     → game detail
 GET  /games/tags         → all available tags
+GET  /games/{app_id}/banner → redirect to a wide, high-resolution image
 """
 
 import hashlib
 import logging
 from typing import List, Optional
 
+import httpx
 import pandas as pd
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi.responses import RedirectResponse
 
 from backend.cache.redis_client import cache_get, cache_set, get_redis, search_cache_key
 from backend.schemas.schemas import GameDetail, GameSearchRequest, GameSearchResponse, GameSearchResult
@@ -140,6 +143,40 @@ async def get_all_tags(request: Request, redis=Depends(get_redis)):
     result = {"tags": sorted(all_tags), "total": len(all_tags)}
     await cache_set("tags:v1:all", result, redis, ttl=86400)  # 24h
     return result
+
+
+# Steam only allows 200 store lookups per 5 minutes, so remember the answers
+_banners: dict[int, Optional[str]] = {}
+
+
+async def _find_banner(app_id: int) -> Optional[str]:
+    """A 1920px screenshot from the Steam store, for games with no hero art (most DLC)."""
+    if app_id not in _banners:
+        try:
+            async with httpx.AsyncClient(timeout=8) as client:
+                res = await client.get(
+                    "https://store.steampowered.com/api/appdetails", params={"appids": app_id}
+                )
+                res.raise_for_status()
+                data = res.json()[str(app_id)].get("data") or {}
+        except Exception as exc:
+            log.warning("Banner lookup failed for %s: %s", app_id, exc)
+            return None  # not remembered, so it is tried again later
+        shots = data.get("screenshots") or []
+        _banners[app_id] = shots[0].get("path_full") if shots else data.get("background_raw")
+    return _banners[app_id]
+
+
+@router.get("/{app_id}/banner", summary="Wide artwork for a game")
+async def get_banner(app_id: int, request: Request):
+    gdf = _get_games_df(request)
+    # Catalog games only, so this cannot be used to spend the Steam lookup limit on any id
+    if gdf is None or not (gdf["app_id"] == app_id).any():
+        raise HTTPException(status_code=404, detail="Unknown game")
+    url = await _find_banner(app_id)
+    if not url:
+        raise HTTPException(status_code=404, detail="No banner for this game")
+    return RedirectResponse(url, headers={"Cache-Control": "public, max-age=86400"})
 
 
 @router.get("/{app_id}", response_model=GameDetail, summary="Get game detail")

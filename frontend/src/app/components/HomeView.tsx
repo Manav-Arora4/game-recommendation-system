@@ -38,16 +38,16 @@ function Poster({ game }: { game: Game }) {
       variants={rise}
       whileHover={{ y: -8 }}
       onMouseMove={trackMouse}
-      className="spotlight group relative aspect-[3/4] overflow-hidden rounded-2xl bg-surface"
+      className="spotlight group relative overflow-hidden rounded-2xl bg-surface"
     >
-      <a href={storeUrl(game.id)} target="_blank" rel="noopener noreferrer" className="block w-full h-full">
+      <a href={storeUrl(game.id)} target="_blank" rel="noopener noreferrer" className="block">
         <SteamImage
           appId={game.id}
           artworkType="library"
           alt=""
-          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+          className="w-full aspect-[2/3] object-contain"
         />
-        <span className="absolute inset-x-2 bottom-2 rounded-xl bg-ink/85 px-3 py-2 text-center">
+        <span className="block px-3 py-2 text-center">
           <span className="block truncate text-sm font-extrabold">{game.title}</span>
           <span className="block truncate text-xs text-dim">{game.reasonRecommended}</span>
         </span>
@@ -92,10 +92,10 @@ export function HomeView({ recs, topRated, loading, syncing, onSeeAllRecs, onSee
                   href={storeUrl(game.id)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="relative block h-[92px] overflow-hidden rounded-xl bg-raised"
+                  className="block overflow-hidden rounded-xl bg-raised"
                 >
-                  <SteamImage appId={game.id} alt="" className="w-full h-full object-cover" />
-                  <span className="absolute inset-x-1.5 bottom-1.5 flex items-center justify-between gap-2 rounded-lg bg-ink/85 px-2.5 py-1 text-xs font-bold">
+                  <SteamImage appId={game.id} alt="" className="w-full aspect-[460/215] object-contain" />
+                  <span className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs font-bold">
                     <span className="truncate">{game.title}</span>
                     <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                   </span>
@@ -111,7 +111,7 @@ export function HomeView({ recs, topRated, loading, syncing, onSeeAllRecs, onSee
           <ul className="space-y-3">
             {library.slice(0, 3).map((g) => (
               <li key={g.app_id} className="flex items-center gap-3">
-                <SteamImage appId={g.app_id} alt="" className="w-14 h-14 shrink-0 rounded-lg object-cover bg-raised" />
+                <SteamImage appId={g.app_id} alt="" className="w-24 aspect-[460/215] shrink-0 rounded-lg object-contain bg-raised" />
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-bold">{g.title}</span>
                   <span className="block text-xs text-dim tabular-nums">{g.playtime_hours} hours played</span>

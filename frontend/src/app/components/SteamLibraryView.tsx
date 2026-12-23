@@ -206,12 +206,12 @@ export function SteamLibraryView() {
                 onMouseMove={trackMouse}
                 className="spotlight bg-surface border border-raised rounded-2xl overflow-hidden group transition-transform hover:-translate-y-1"
               >
-                <div className="relative h-44 overflow-hidden">
+                <div className="relative aspect-[460/215]">
                   <SteamImage
                     appId={game.app_id}
                     artworkType="header"
                     alt={game.title || "Game"}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                    className="w-full h-full object-contain"
                   />
                 </div>
                 <div className="p-4 space-y-2">

@@ -77,8 +77,8 @@ export function OnboardingPanel({ onComplete }: OnboardingPanelProps) {
             artworkType="hero"
             loading="eager"
             alt=""
-            className={`absolute inset-0 h-full w-full object-cover transition-[opacity,scale] duration-[1500ms] ease-out ${
-              i === banner ? "opacity-100 scale-110" : "opacity-0 scale-100"
+            className={`absolute inset-x-0 top-0 w-full aspect-[1920/620] object-contain [mask-image:linear-gradient(to_bottom,black_80%,transparent)] transition-opacity duration-[1500ms] ${
+              i === banner ? "opacity-100" : "opacity-0"
             }`}
           />
         ))}
@@ -190,7 +190,7 @@ export function OnboardingPanel({ onComplete }: OnboardingPanelProps) {
               onMouseMove={trackMouse}
               className="spotlight aspect-[2/3] w-36 shrink-0 overflow-hidden rounded-2xl bg-surface sm:w-48"
             >
-              <SteamImage appId={id} artworkType="library" loading="eager" alt={title} className="h-full w-full object-cover" />
+              <SteamImage appId={id} artworkType="library" loading="eager" alt={title} className="h-full w-full object-contain" />
             </li>
           ))}
         </ul>
