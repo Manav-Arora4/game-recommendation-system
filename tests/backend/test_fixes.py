@@ -293,3 +293,34 @@ def test_server_runs_the_measured_weights(monkeypatch):
         monkeypatch.delenv(name, raising=False)
     s = Settings(_env_file=None)
     assert (s.CF_WEIGHT, s.CB_WEIGHT, s.POP_WEIGHT) == (HYBRID.cf_weight, HYBRID.cb_weight, HYBRID.pop_weight)
+
+
+def test_health_answers_uptime_monitors():
+    web = TestClient(app)
+    assert web.head("/health").status_code == 200
+    assert web.get("/health").json()["status"] == "ok"
+
+
+def test_covers_outside_the_catalog_come_from_steam_within_a_limit(monkeypatch):
+    import pandas as pd
+    from fastapi import FastAPI
+
+    from backend.api.routes import games
+
+    web_app = FastAPI()
+    web_app.include_router(games.router, prefix="/games")
+
+    class Catalog:
+        _games_df = pd.DataFrame({"app_id": [10], "header_image": ["https://example.com/10.jpg"]})
+
+    web_app.state.get_recommender = lambda: Catalog()
+    monkeypatch.setitem(games._covers, 11, "https://example.com/11.jpg")
+    monkeypatch.setattr(games, "_cover_lookups", [])
+    monkeypatch.setattr(games, "COVER_LOOKUPS_PER_5_MIN", 0)
+    web = TestClient(web_app)
+
+    for app_id in (10, 11):
+        found = web.get(f"/games/{app_id}/header", follow_redirects=False)
+        assert found.headers["location"] == f"https://example.com/{app_id}.jpg"
+    # Over the limit, so Steam is not asked
+    assert web.get("/games/12/header", follow_redirects=False).status_code == 404

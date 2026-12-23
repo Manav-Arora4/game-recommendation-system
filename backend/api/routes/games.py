@@ -223,6 +223,38 @@ async def get_banner(app_id: int, request: Request):
     return RedirectResponse(url, headers={"Cache-Control": "public, max-age=86400"})
 
 
+# Covers for games outside the catalog (a player's newest library entries)
+_covers: dict[int, str] = {}
+_cover_lookups: list[float] = []
+COVER_LOOKUPS_PER_5_MIN = 100  # half of Steam's allowance, so banners keep the rest
+MAX_REMEMBERED_COVERS = 5000
+
+
+async def _find_cover(app_id: int) -> str:
+    if app_id in _covers:
+        return _covers[app_id]
+    now = time.time()
+    _cover_lookups[:] = [t for t in _cover_lookups if now - t < 300]
+    if len(_cover_lookups) >= COVER_LOOKUPS_PER_5_MIN:
+        return ""
+    _cover_lookups.append(now)
+    try:
+        async with httpx.AsyncClient(timeout=8) as client:
+            res = await client.get(
+                "https://store.steampowered.com/api/appdetails",
+                params={"appids": app_id, "filters": "basic"},
+            )
+            res.raise_for_status()
+            data = res.json()[str(app_id)].get("data") or {}
+    except Exception as exc:
+        log.warning("Cover lookup failed for %s: %s", app_id, exc)
+        return ""  # not remembered, so it is tried again later
+    if len(_covers) >= MAX_REMEMBERED_COVERS:
+        _covers.clear()
+    _covers[app_id] = data.get("header_image") or ""
+    return _covers[app_id]
+
+
 @router.get("/{app_id}/header", summary="Cover image for a game")
 async def get_header(app_id: int, request: Request):
     """Newer games keep their art at addresses that cannot be worked out from the app id."""
@@ -230,7 +262,7 @@ async def get_header(app_id: int, request: Request):
     url = ""
     if gdf is not None and "header_image" in gdf:
         match = gdf.loc[gdf["app_id"] == app_id, "header_image"]
-        url = str(match.iloc[0]) if len(match) else ""
+        url = str(match.iloc[0]) if len(match) else await _find_cover(app_id)
     if not url.startswith("https://"):
         raise HTTPException(status_code=404, detail="No cover for this game")
     return RedirectResponse(url, headers={"Cache-Control": "public, max-age=86400"})

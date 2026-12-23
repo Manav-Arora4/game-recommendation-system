@@ -121,7 +121,8 @@ Recommendation btw — Machine learning Steam game recommendation platform.
     app.include_router(sync.router,            prefix="/sync",            tags=["Sync"])
 
     # Health check
-    @app.get("/health", include_in_schema=False)
+    # HEAD too: uptime monitors use it
+    @app.api_route("/health", methods=["GET", "HEAD"], include_in_schema=False)
     async def health():
         return {"status": "ok", "version": "1.0.0"}
 
