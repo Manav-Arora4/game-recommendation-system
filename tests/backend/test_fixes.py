@@ -259,3 +259,11 @@ def test_favourites_seed_recommendations_and_saved_games_are_left_out(client):
     assert client.post("/recommendations", headers=auth_header).status_code == 200
     assert seen["owned"][1] == 30.0
     assert seen["excluded"] == {2, 3}
+
+
+def test_sign_in_returns_to_the_site_when_frontend_url_is_missing(monkeypatch):
+    monkeypatch.setattr(auth.settings, "FRONTEND_URL", None)
+    monkeypatch.setattr(auth.settings, "STEAM_REALM", "https://api.onrender.com")
+    assert auth._frontend_url() == auth.LIVE_SITE
+    monkeypatch.setattr(auth.settings, "STEAM_REALM", "http://localhost:3000/")
+    assert auth._frontend_url() == "http://localhost:3000"

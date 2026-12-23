@@ -9,7 +9,7 @@ Steam OpenID login flow:
 import logging
 import secrets
 from datetime import datetime, timezone
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import RedirectResponse
@@ -28,6 +28,8 @@ from backend.services.steam_service import (
     resolve_steam_id,
 )
 from backend.config import get_settings
+
+LIVE_SITE = "https://recommender.manavarora.dev"
 
 log = logging.getLogger(__name__)
 router = APIRouter()
@@ -102,9 +104,19 @@ async def steam_callback(
     token, expires_in = create_access_token(steam_id, str(user.id))
 
     # Redirect to frontend root URL with token in hash
-    frontend_url = (settings.FRONTEND_URL or settings.STEAM_REALM).rstrip("/")
+    frontend_url = _frontend_url()
     redirect_url = f"{frontend_url}/#token={token}&expires_in={expires_in}"
     return RedirectResponse(url=redirect_url, status_code=302)
+
+
+def _frontend_url() -> str:
+    url = settings.FRONTEND_URL
+    if not url:
+        url = settings.STEAM_REALM
+        # On Render the realm is the API itself, which has no page to return to
+        if (urlparse(url).hostname or "").endswith(".onrender.com"):
+            url = LIVE_SITE
+    return url.rstrip("/")
 
 
 from pydantic import BaseModel
