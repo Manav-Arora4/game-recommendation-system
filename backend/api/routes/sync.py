@@ -9,10 +9,10 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import delete
+from sqlalchemy import delete, func, select
 
 from backend.api.deps import get_current_user
-from backend.cache.redis_client import cache_delete, get_redis, rec_cache_key
+from backend.cache.redis_client import cache_delete_recs, get_redis
 from backend.database import get_db
 from backend.models.models import User, SteamLibraryEntry
 from backend.schemas.schemas import SyncResponse
@@ -37,6 +37,20 @@ async def sync_library(
     - When the user clicks "Refresh Library"
     - Optionally on a schedule (e.g., daily)
     """
+    # Guests got their library when they connected, and have no Steam ID of their own
+    if current_user.steam_id.startswith("g"):
+        count = await db.scalar(
+            select(func.count())
+            .select_from(SteamLibraryEntry)
+            .where(SteamLibraryEntry.user_id == current_user.id)
+        )
+        return SyncResponse(
+            success=True,
+            games_synced=count,
+            message="Guest library is a snapshot. Sign in via Steam to keep it in sync.",
+            last_sync_at=current_user.created_at,
+        )
+
     games = await get_owned_games(current_user.steam_id)
 
     # Fallback to dataset matrix play activity if Steam API key is not configured or profile is unaccessible
@@ -93,7 +107,7 @@ async def sync_library(
     await db.commit()
 
     # Invalidate cache — next recommendation request will use fresh library
-    await cache_delete(rec_cache_key(current_user.steam_id), redis)
+    await cache_delete_recs(current_user.steam_id, redis)
 
     log.info(f"Synced {len(entries)} games for user {current_user.steam_id}")
     return SyncResponse(

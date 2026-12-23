@@ -7,6 +7,7 @@ Steam OpenID login flow:
 """
 
 import logging
+import secrets
 from datetime import datetime, timezone
 from urllib.parse import urlencode
 
@@ -16,11 +17,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
 from backend.database import get_db
-from backend.models.models import User
+from backend.models.models import User, SteamLibraryEntry
 from backend.schemas.schemas import SteamLoginURL, TokenResponse
 from backend.services.steam_service import (
     build_steam_login_url,
     create_access_token,
+    get_owned_games,
     get_player_summary,
     verify_steam_openid,
     resolve_steam_id,
@@ -32,6 +34,11 @@ router = APIRouter()
 settings = get_settings()
 
 
+def _callback_url(request: Request) -> str:
+    base = settings.BACKEND_URL or settings.RENDER_EXTERNAL_URL or str(request.base_url)
+    return base.rstrip("/") + "/auth/steam/callback"
+
+
 @router.get("/steam/login", response_model=SteamLoginURL, summary="Get Steam login URL")
 async def steam_login(request: Request):
     """
@@ -39,8 +46,7 @@ async def steam_login(request: Request):
     The frontend redirects the user to this URL.
     After Steam authentication, the user is returned to /auth/steam/callback.
     """
-    callback_url = str(request.base_url).rstrip("/") + "/auth/steam/callback"
-    login_url = build_steam_login_url(return_url=callback_url)
+    login_url = build_steam_login_url(return_url=_callback_url(request))
     return SteamLoginURL(url=login_url)
 
 
@@ -59,7 +65,7 @@ async def steam_callback(
     params = dict(request.query_params)
 
     # Verify with Steam
-    steam_id = await verify_steam_openid(params)
+    steam_id = await verify_steam_openid(params, _callback_url(request))
     if not steam_id:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -106,11 +112,17 @@ from pydantic import BaseModel
 class SteamIDConnectRequest(BaseModel):
     steam_id: str
 
-@router.post("/steam/connect_id", response_model=TokenResponse, summary="Connect via Steam ID or Username")
+@router.post("/steam/connect_id", response_model=TokenResponse, summary="Try a Steam profile as a guest")
 async def connect_steam_id(
     body: SteamIDConnectRequest,
     db: AsyncSession = Depends(get_db),
 ):
+    """
+    A Steam ID is public and proves nothing about who is asking, so this never
+    signs in to that person's account. It creates a separate guest account and
+    copies the profile's public library into it. Only Steam sign-in
+    (/auth/steam/callback) reaches an account that belongs to a Steam ID.
+    """
     raw_id = body.steam_id.strip()
     if not raw_id:
         raise HTTPException(status_code=400, detail="Steam ID cannot be empty.")
@@ -124,31 +136,32 @@ async def connect_steam_id(
         )
 
     profile = await get_player_summary(steam_id) or {}
-    username = profile.get("personaname") or f"Player {steam_id[-4:]}"
 
-    # Upsert user in DB
-    result = await db.execute(select(User).where(User.steam_id == steam_id))
-    user = result.scalar_one_or_none()
+    # "g" + 18 hex characters: fits the column and can't collide with a numeric Steam ID
+    user = User(
+        steam_id=f"g{secrets.token_hex(9)}",
+        username=profile.get("personaname") or f"Player {steam_id[-4:]}",
+        avatar_url=profile.get("avatarfull"),
+        profile_url=profile.get("profileurl") or f"https://steamcommunity.com/profiles/{steam_id}",
+        country_code=profile.get("loccountrycode"),
+    )
+    db.add(user)
+    await db.flush()
 
-    if user is None:
-        user = User(
-            steam_id=steam_id,
-            username=username,
-            avatar_url=profile.get("avatarfull"),
-            profile_url=profile.get("profileurl") or f"https://steamcommunity.com/profiles/{steam_id}",
-            country_code=profile.get("loccountrycode"),
+    db.add_all(
+        SteamLibraryEntry(
+            user_id=user.id,
+            app_id=g["appid"],
+            game_name=g.get("name"),
+            playtime_forever=g.get("playtime_forever", 0),
+            playtime_2weeks=g.get("playtime_2weeks"),
         )
-        db.add(user)
-    else:
-        if profile.get("personaname"):
-            user.username = profile.get("personaname")
-        if profile.get("avatarfull"):
-            user.avatar_url = profile.get("avatarfull")
-
+        for g in await get_owned_games(steam_id)
+        if "appid" in g
+    )
     await db.commit()
-    await db.refresh(user)
 
-    token, expires_in = create_access_token(steam_id, str(user.id))
+    token, expires_in = create_access_token(user.steam_id, str(user.id))
     return TokenResponse(access_token=token, token_type="bearer", expires_in=expires_in)
 
 

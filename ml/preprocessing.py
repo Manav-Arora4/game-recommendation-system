@@ -36,6 +36,7 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
+from ml.tags import with_list_tags
 from ml.config import (
     GAMES_CSV,
     GAMES_METADATA_JSON,
@@ -361,7 +362,7 @@ def load_artifacts() -> Tuple[sparse.csr_matrix, Dict, Dict, pd.DataFrame, np.nd
         user_id_map = pickle.load(f)
     with open(GAME_ID_MAP_PATH, "rb") as f:
         game_id_map = pickle.load(f)
-    games = pd.read_parquet(str(GAMES_FEATURES_PATH))
+    games = with_list_tags(pd.read_parquet(str(GAMES_FEATURES_PATH)))
     popularity_scores = np.load(str(POPULARITY_SCORES_PATH))
 
     log.info(f"  Matrix: {matrix.shape}, Users: {len(user_id_map):,}, Games: {len(game_id_map):,}")

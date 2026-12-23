@@ -5,10 +5,17 @@ Pydantic BaseSettings — reads from .env file automatically.
 Deployment target: Render Free + Neon PostgreSQL + Upstash Redis (optional).
 """
 
+import logging
+import secrets
 from functools import lru_cache
 from typing import List, Optional
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import field_validator
+
+log = logging.getLogger(__name__)
+
+# Secrets that are published in this repo, so anyone could sign tokens with them
+PUBLIC_JWT_SECRETS = {"", "change-me-to-a-real-secret", "change_me_to_a_random_64_char_hex_string"}
 
 
 class Settings(BaseSettings):
@@ -51,6 +58,11 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     JWT_EXPIRE_MINUTES: int = 10080        # 7 days
 
+    # Public URL of this API, used to check Steam sign-in responses.
+    # Render sets RENDER_EXTERNAL_URL by itself.
+    BACKEND_URL: Optional[str] = None
+    RENDER_EXTERNAL_URL: Optional[str] = None
+
     # ─── Steam ────────────────────────────────────────────────────────────────
     STEAM_API_KEY: Optional[str] = None   # Optional: degrades gracefully if missing
     STEAM_REALM: str = "http://localhost:3000"
@@ -67,4 +79,8 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    settings = Settings()
+    if settings.JWT_SECRET_KEY in PUBLIC_JWT_SECRETS:
+        log.warning("JWT_SECRET_KEY is not set: using a random one, so logins end when the server restarts.")
+        settings.JWT_SECRET_KEY = secrets.token_hex(32)
+    return settings

@@ -91,6 +91,17 @@ def rec_cache_key(steam_id: str) -> str:
     return f"recs:v1:{steam_id}"
 
 
+async def cache_delete_recs(steam_id: str, redis: Optional[aioredis.Redis]) -> None:
+    """Delete every cached recommendation page for a user (one key per offset)."""
+    if redis is None:
+        return
+    try:
+        async for key in redis.scan_iter(match=f"{rec_cache_key(steam_id)}:*"):
+            await redis.delete(key)
+    except Exception as e:
+        log.warning(f"Cache invalidation failed for {steam_id}: {e}")
+
+
 def game_cache_key(app_id: int) -> str:
     return f"game:v1:{app_id}"
 

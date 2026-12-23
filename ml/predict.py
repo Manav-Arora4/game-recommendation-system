@@ -56,6 +56,7 @@ from ml.content_based import (
     recommend_from_seeds,
 )
 from ml.ranking import HybridRanker, PopularityRanker
+from ml.tags import with_list_tags
 
 log = logging.getLogger(__name__)
 
@@ -361,7 +362,7 @@ class HybridRecommender:
             self._faiss_index = load_faiss_index()
 
             # 5. Games DataFrame
-            self._games_df = pd.read_parquet(str(GAMES_FEATURES_PATH))
+            self._games_df = with_list_tags(pd.read_parquet(str(GAMES_FEATURES_PATH)))
 
             # 6. Popularity + Hybrid rankers
             self._popularity_ranker = PopularityRanker()
@@ -393,7 +394,7 @@ class HybridRecommender:
         t0 = time.time()
         catalog_path = Path("models") / "games_catalog.parquet"
         if catalog_path.exists():
-            df = pd.read_parquet(catalog_path)
+            df = with_list_tags(pd.read_parquet(catalog_path))
         elif Path("data/games.csv").exists():
             df = pd.read_csv("data/games.csv")
         else:

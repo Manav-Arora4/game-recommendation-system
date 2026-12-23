@@ -25,7 +25,10 @@ settings = get_settings()
 # ─── Steam OpenID ─────────────────────────────────────────────────────────────
 
 STEAM_OPENID_ENDPOINT = "https://steamcommunity.com/openid/login"
-STEAM_ID_REGEX = re.compile(r"https://steamcommunity\.com/openid/id/(\d+)")
+STEAM_ID_REGEX = re.compile(r"https://steamcommunity\.com/openid/id/(\d{17})")
+
+# Steam's signature must cover these, or their values can't be trusted
+REQUIRED_SIGNED_FIELDS = {"op_endpoint", "return_to", "claimed_id", "identity", "response_nonce"}
 
 
 def build_steam_login_url(return_url: str) -> str:
@@ -44,7 +47,7 @@ def build_steam_login_url(return_url: str) -> str:
     return f"{STEAM_OPENID_ENDPOINT}?{urllib.parse.urlencode(params)}"
 
 
-async def verify_steam_openid(params: Dict[str, str]) -> Optional[str]:
+async def verify_steam_openid(params: Dict[str, str], return_to: str) -> Optional[str]:
     """
     Verify the Steam OpenID callback and return the Steam ID.
 
@@ -54,6 +57,24 @@ async def verify_steam_openid(params: Dict[str, str]) -> Optional[str]:
     Returns:
         steam_id string (e.g. "76561198012345678") if valid, None otherwise.
     """
+    # A response Steam issued for a different site is genuine but must not log anyone in here.
+    # The scheme is ignored because a proxy may terminate HTTPS in front of the app.
+    def without_scheme(url: str) -> str:
+        return url.split("://", 1)[-1]
+
+    claimed_id = params.get("openid.claimed_id", "")
+    match = STEAM_ID_REGEX.fullmatch(claimed_id)
+    if (
+        not match
+        or params.get("openid.identity") != claimed_id
+        or params.get("openid.mode") != "id_res"
+        or params.get("openid.op_endpoint") != STEAM_OPENID_ENDPOINT
+        or without_scheme(params.get("openid.return_to", "")) != without_scheme(return_to)
+        or not REQUIRED_SIGNED_FIELDS <= set(params.get("openid.signed", "").split(","))
+    ):
+        log.warning("Steam OpenID: response rejected before verification")
+        return None
+
     # Build verification request
     check_params = dict(params)
     check_params["openid.mode"] = "check_authentication"
@@ -68,13 +89,6 @@ async def verify_steam_openid(params: Dict[str, str]) -> Optional[str]:
 
     if "is_valid:true" not in resp.text:
         log.warning("Steam OpenID: is_valid=false in response")
-        return None
-
-    # Extract Steam ID from claimed_id
-    claimed_id = params.get("openid.claimed_id", "")
-    match = STEAM_ID_REGEX.search(claimed_id)
-    if not match:
-        log.error(f"Could not extract Steam ID from claimed_id: {claimed_id}")
         return None
 
     return match.group(1)

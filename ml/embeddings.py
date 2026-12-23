@@ -25,6 +25,7 @@ import numpy as np
 import pandas as pd
 import faiss
 
+from ml.tags import with_list_tags
 from ml.config import (
     CONTENT_DIR,
     EMBEDDING,
@@ -80,7 +81,7 @@ def build_embeddings(
         return load_embeddings()
 
     log.info("Loading games for embedding generation ...")
-    games = pd.read_parquet(str(games_path))
+    games = with_list_tags(pd.read_parquet(str(games_path)))
     log.info(f"  {len(games):,} games loaded.")
 
     # Build text corpus
