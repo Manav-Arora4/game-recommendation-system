@@ -25,6 +25,8 @@ function getSteamArtworkUrls(appId: number) {
     logo: `${base}/logo.png`,
     // Backend looks up a 1920px screenshot; used when a game has no hero art
     banner: `${API_BASE}/games/${appId}/banner`,
+    // Cover address stored in the catalog; newer games need it
+    cover: `${API_BASE}/games/${appId}/header`,
     placeholder: PLACEHOLDER_SVG,
   };
 }
@@ -44,16 +46,16 @@ export function SteamImage({
     if (fallbackUrl && !fallbackUrl.includes("/header.jpg")) return [fallbackUrl, urls.hero, urls.page_bg, urls.capsule, PLACEHOLDER_SVG];
     switch (artworkType) {
       case "hero":
-        return [urls.hero, urls.banner, urls.capsule, urls.header, urls.page_bg, PLACEHOLDER_SVG];
+        return [urls.hero, urls.banner, urls.cover, urls.capsule, urls.header, urls.page_bg, PLACEHOLDER_SVG];
       case "library":
-        return [urls.library, urls.capsule, urls.header, PLACEHOLDER_SVG];
+        return [urls.library, urls.capsule, urls.header, urls.cover, PLACEHOLDER_SVG];
       case "capsule":
         return [urls.capsule, urls.header, PLACEHOLDER_SVG];
       case "logo":
         return [urls.logo, PLACEHOLDER_SVG];
       case "header":
       default:
-        return [urls.header, urls.capsule, PLACEHOLDER_SVG];
+        return [urls.header, urls.cover, urls.capsule, PLACEHOLDER_SVG];
     }
   };
 

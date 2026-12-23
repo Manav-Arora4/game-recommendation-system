@@ -5,7 +5,6 @@ POST /recommendations      → personalized recommendations for current user
 GET  /recommendations/similar/{app_id}  → similar games to a specific game
 """
 
-import hashlib
 import logging
 from datetime import datetime, timezone
 from typing import Optional
@@ -80,42 +79,6 @@ async def get_recommendations(
     from ml.predict import UserContext
 
     owned_games = [(e.app_id, (e.playtime_forever or 0) / 60.0) for e in library]
-
-    # If library is empty, map steam_id deterministically to a user row in the interaction matrix
-    if not owned_games:
-        try:
-            matrix = getattr(recommender, "_interaction_matrix", None)
-            if matrix is not None and hasattr(matrix, "shape"):
-                h = int(hashlib.md5(current_user.steam_id.encode()).hexdigest(), 16)
-                matrix_user_idx = h % matrix.shape[0]
-                row = matrix[matrix_user_idx]
-                
-                indices = row.indices
-                data = row.data
-                inv_game_map = {idx: aid for aid, idx in recommender._game_id_map.items()}
-
-                synth_library = []
-                for idx, weight in zip(indices, data):
-                    aid = inv_game_map.get(idx)
-                    if aid:
-                        hours = float(weight * 100.0)
-                        synth_library.append((aid, hours))
-                        db_entry = SteamLibraryEntry(
-                            user_id=current_user.id,
-                            app_id=aid,
-                            playtime_forever=int(hours * 60),
-                        )
-                        db.add(db_entry)
-                
-                if synth_library:
-                    await db.commit()
-                    owned_games = synth_library
-        except Exception as err:
-            log.warning(f"Library synthesis failed: {err}")
-
-    # Fallback popular seed games if still empty
-    if not owned_games:
-        owned_games = [(292030, 150.0), (108600, 80.0), (1172470, 45.0)]
 
     top_played = sorted(owned_games, key=lambda x: x[1], reverse=True)[:10]
 

@@ -126,7 +126,7 @@ export function HomeView({ recs, topRated, loading, syncing, onSeeAllRecs, onSee
       <div className="order-1 lg:order-2 min-w-0 flex flex-col gap-5">
         <FeaturedCarousel games={recs} loading={loading || syncing} />
         <section>
-          <PanelHeading title="Top rated on Steam" action="Browse all" onClick={onBrowse} />
+          <PanelHeading title="Top rated today" action="Browse all" onClick={onBrowse} />
           <motion.ul
             key={topRated.length}
             variants={stagger}

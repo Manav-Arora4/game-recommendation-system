@@ -55,13 +55,16 @@ from ml.content_based import (
     recommend_from_library,
     recommend_from_seeds,
 )
-from ml.ranking import HybridRanker, PopularityRanker
+from ml.ranking import HybridRanker, PopularityRanker, weighted_rating
 from ml.tags import with_list_tags
 
 log = logging.getLogger(__name__)
 
 # A user needs at least this many interactions in the matrix to use CF
 MIN_CF_INTERACTIONS = 3
+
+# Games with fewer reviews than this stay searchable but are not recommended
+MIN_REC_REVIEWS = 50
 
 
 # ─── Data classes ─────────────────────────────────────────────────────────────
@@ -527,6 +530,10 @@ class HybridRecommender:
         # ── Step 3: Merge candidate pools ────────────────────────────────────
         all_candidates = list(set(cf_scores.keys()) | set(cb_scores.keys()))
 
+        reviews = self._games_df.loc[self._games_df["app_id"].isin(all_candidates), ["app_id", "user_reviews"]]
+        reviewed = set(reviews.loc[reviews["user_reviews"] >= MIN_REC_REVIEWS, "app_id"])
+        all_candidates = [a for a in all_candidates if a in reviewed]
+
         # If no candidates found at all (brand new user with no owned games)
         if not all_candidates:
             return self._popularity_fallback(n, excluded, offset=offset)
@@ -615,17 +622,11 @@ class HybridRecommender:
         Pure popularity-based fallback for users with no library data.
         Returns the top-N games by popularity score starting at offset.
         """
-        log.info("No owned games — returning popularity fallback recommendations.")
-        pop_ranker = self._popularity_ranker
-
-        all_game_ids = list(self._game_id_to_embed_idx.keys())
-        scored = [
-            (gid, pop_ranker.score(gid))
-            for gid in all_game_ids
-            if gid not in excluded
-        ]
-        scored.sort(key=lambda x: x[1], reverse=True)
-        top = scored[offset : offset + n]
+        log.info("No owned games — returning popular, well-reviewed games.")
+        games = self._games_df
+        games = games[(games["user_reviews"] >= 5000) & ~games["app_id"].isin(excluded)]
+        scores = (weighted_rating(games) / 100.0).sort_values(ascending=False)
+        top = [(int(games.at[i, "app_id"]), float(s)) for i, s in scores.iloc[offset : offset + n].items()]
 
         results = []
         for rank, (app_id, pop_score) in enumerate(top, start=1):

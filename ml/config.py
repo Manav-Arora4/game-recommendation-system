@@ -137,7 +137,7 @@ class EmbeddingConfig:
     """
     model_name: str = "sentence-transformers/all-MiniLM-L6-v2"
     batch_size: int = 64
-    use_gpu: bool = False              # Free tier: CPU only
+    use_gpu: bool = True               # Used when building; falls back to CPU without one
     faiss_index_type: str = "IVFFlat"
     faiss_nlist: int = 256
     faiss_nprobe: int = 32

@@ -26,7 +26,6 @@ import numpy as np
 
 from ml.config import (
     EMBEDDING,
-    FAISS_INDEX_PATH,
     GAME_EMBEDDINGS_PATH,
     GAME_ID_TO_IDX_PATH,
 )
@@ -54,12 +53,16 @@ def load_content_artifacts() -> Tuple[np.ndarray, Dict[int, int], Dict[int, int]
 
 
 def load_faiss_index():
-    """Load the FAISS index from disk."""
+    """
+    Build an exact search index from the embeddings.
+
+    Building it takes under a second, so it is not stored as a second large file.
+    """
     import faiss
-    index = faiss.read_index(str(FAISS_INDEX_PATH))
-    if hasattr(index, "nprobe"):
-        index.nprobe = EMBEDDING.faiss_nprobe
-    log.info(f"FAISS index loaded: {index.ntotal:,} vectors.")
+    embeddings = np.load(str(GAME_EMBEDDINGS_PATH)).astype(np.float32)
+    index = faiss.IndexFlatIP(embeddings.shape[1])
+    index.add(embeddings)
+    log.info(f"FAISS index built: {index.ntotal:,} vectors.")
     return index
 
 

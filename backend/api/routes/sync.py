@@ -53,30 +53,6 @@ async def sync_library(
 
     games = await get_owned_games(current_user.steam_id)
 
-    # Fallback to dataset matrix play activity if Steam API key is not configured or profile is unaccessible
-    if not games:
-        try:
-            import hashlib
-            from backend.main import get_recommender
-            rec_engine = get_recommender()
-            matrix = getattr(rec_engine, "_interaction_matrix", None)
-            if matrix is not None and hasattr(matrix, "shape"):
-                h = int(hashlib.md5(current_user.steam_id.encode()).hexdigest(), 16)
-                user_idx = h % matrix.shape[0]
-                row = matrix[user_idx]
-                inv_game_map = {idx: aid for aid, idx in rec_engine._game_id_map.items()}
-
-                games = []
-                for idx, weight in zip(row.indices, row.data):
-                    aid = inv_game_map.get(idx)
-                    if aid:
-                        games.append({
-                            "appid": aid,
-                            "playtime_forever": int(float(weight * 100.0) * 60),
-                        })
-        except Exception as e:
-            log.warning(f"Sync matrix fallback warning: {e}")
-
     if not games:
         raise HTTPException(
             status_code=400,

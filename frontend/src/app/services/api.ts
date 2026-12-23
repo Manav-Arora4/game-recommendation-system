@@ -207,6 +207,11 @@ export async function searchGames(params: {
   return res.json();
 }
 
+export async function fetchTopToday(limit = 8) {
+  const res = await apiFetch(`${API_BASE}/games/top-today?limit=${limit}`);
+  return res.json();
+}
+
 export async function fetchTags() {
   const res = await apiFetch(`${API_BASE}/games/tags`);
   return res.json();

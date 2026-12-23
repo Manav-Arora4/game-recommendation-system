@@ -21,7 +21,7 @@ from typing import List
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from ml.predict import HybridRecommender, UserContext
-from ml.config import FAISS_INDEX_PATH, LIGHTFM_MODEL_PATH, GAME_EMBEDDINGS_PATH
+from ml.config import LIGHTFM_MODEL_PATH, GAME_EMBEDDINGS_PATH
 from backend.main import create_app
 from fastapi.testclient import TestClient
 
@@ -42,10 +42,9 @@ def main():
     # 1. Model Artifact Existence & Loading
     models_exist = all([
         LIGHTFM_MODEL_PATH.exists(),
-        FAISS_INDEX_PATH.exists(),
         GAME_EMBEDDINGS_PATH.exists(),
     ])
-    check_item("Model Artifacts Exist on Disk", models_exist, f"FAISS: {FAISS_INDEX_PATH.name}")
+    check_item("Model Artifacts Exist on Disk", models_exist, f"Embeddings: {GAME_EMBEDDINGS_PATH.name}")
 
     # 2. FAISS Index Reload Test
     t0 = time.time()

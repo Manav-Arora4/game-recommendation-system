@@ -43,6 +43,15 @@ log = logging.getLogger(__name__)
 
 # ─── Popularity Ranker ────────────────────────────────────────────────────────
 
+def weighted_rating(games: pd.DataFrame, prior_reviews: int = 500, prior: float = 70.0) -> pd.Series:
+    """
+    Positive-review percentage, pulled towards an average when there are few reviews,
+    so that 20 out of 20 does not outrank 95% of 500,000.
+    """
+    n = games["user_reviews"].fillna(0).astype(float)
+    return (games["positive_ratio"].fillna(0).astype(float) * n + prior * prior_reviews) / (n + prior_reviews)
+
+
 class PopularityRanker:
     """
     Loads pre-computed popularity scores and serves them by app_id.

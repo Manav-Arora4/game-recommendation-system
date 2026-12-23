@@ -4,11 +4,13 @@ Games Routes
 GET  /games/search       → full-text + filter search
 GET  /games/{app_id}     → game detail
 GET  /games/tags         → all available tags
+GET  /games/top-today    → well-reviewed games from Steam's daily most-played chart
 GET  /games/{app_id}/banner → redirect to a wide, high-resolution image
 """
 
 import hashlib
 import logging
+import time
 from typing import List, Optional
 
 import httpx
@@ -20,6 +22,7 @@ from backend.cache.redis_client import cache_get, cache_set, get_redis, search_c
 from backend.schemas.schemas import GameDetail, GameSearchRequest, GameSearchResponse, GameSearchResult
 from backend.config import get_settings
 from backend.services.artwork_service import generate_steam_artwork_urls
+from ml.ranking import weighted_rating
 
 log = logging.getLogger(__name__)
 router = APIRouter()
@@ -91,8 +94,8 @@ async def search_games(
     total = len(df)
     total_pages = max(1, (total + page_size - 1) // page_size)
 
-    # Sort by positive_ratio then user_reviews
-    df = df.sort_values(["positive_ratio", "user_reviews"], ascending=False)
+    # Best rated first, allowing for how many people reviewed each game
+    df = df.loc[weighted_rating(df).sort_values(ascending=False).index]
 
     # Paginate
     start = (page - 1) * page_size
@@ -122,6 +125,52 @@ async def search_games(
     # Cache for 10 minutes
     await cache_set(cache_key, response.model_dump(), redis, ttl=600)
     return response
+
+
+_CHART_URL = "https://api.steampowered.com/ISteamChartsService/GetMostPlayedGames/v1/"
+_chart: dict = {"at": 0.0, "ids": []}
+
+
+async def _most_played_today() -> List[int]:
+    """Steam's daily chart, fetched at most once an hour. Keeps the last one if Steam fails."""
+    if time.time() - _chart["at"] > 3600:
+        try:
+            async with httpx.AsyncClient(timeout=8) as client:
+                res = await client.get(_CHART_URL)
+                res.raise_for_status()
+                _chart["ids"] = [r["appid"] for r in res.json()["response"]["ranks"]]
+                _chart["at"] = time.time()
+        except Exception as exc:
+            log.warning("Steam chart unavailable: %s", exc)
+    return _chart["ids"]
+
+
+@router.get("/top-today", summary="Well-reviewed games people are playing today")
+async def top_today(request: Request, limit: int = Query(default=8, ge=1, le=30)):
+    gdf = _get_games_df(request)
+    if gdf is None:
+        raise HTTPException(status_code=503, detail="Game catalog not yet loaded.")
+
+    good = gdf[(gdf["user_reviews"] >= 5000) & (gdf["positive_ratio"] >= 80)].set_index("app_id", drop=False)
+    ids = [i for i in await _most_played_today() if i in good.index][:limit]
+    source = "today" if ids else "catalog"
+    if len(ids) < limit:
+        best = weighted_rating(good).sort_values(ascending=False).index
+        ids += [i for i in best if i not in ids][: limit - len(ids)]
+
+    return {
+        "source": source,
+        "results": [
+            {
+                "app_id": int(i),
+                "title": str(good.at[i, "title"]),
+                "positive_ratio": float(good.at[i, "positive_ratio"]),
+                "user_reviews": int(good.at[i, "user_reviews"]),
+                "tags": list(good.at[i, "tags"])[:3],
+            }
+            for i in ids
+        ],
+    }
 
 
 @router.get("/tags", summary="Get all available tags")
@@ -176,6 +225,19 @@ async def get_banner(app_id: int, request: Request):
     url = await _find_banner(app_id)
     if not url:
         raise HTTPException(status_code=404, detail="No banner for this game")
+    return RedirectResponse(url, headers={"Cache-Control": "public, max-age=86400"})
+
+
+@router.get("/{app_id}/header", summary="Cover image for a game")
+async def get_header(app_id: int, request: Request):
+    """Newer games keep their art at addresses that cannot be worked out from the app id."""
+    gdf = _get_games_df(request)
+    url = ""
+    if gdf is not None and "header_image" in gdf:
+        match = gdf.loc[gdf["app_id"] == app_id, "header_image"]
+        url = str(match.iloc[0]) if len(match) else ""
+    if not url.startswith("https://"):
+        raise HTTPException(status_code=404, detail="No cover for this game")
     return RedirectResponse(url, headers={"Cache-Control": "public, max-age=86400"})
 
 

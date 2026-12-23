@@ -29,7 +29,6 @@ from ml.tags import with_list_tags
 from ml.config import (
     CONTENT_DIR,
     EMBEDDING,
-    FAISS_INDEX_PATH,
     GAME_EMBEDDINGS_PATH,
     GAME_ID_TO_IDX_PATH,
     GAMES_FEATURES_PATH,
@@ -76,7 +75,7 @@ def build_embeddings(
     ensure_dirs()
 
     # Check cache
-    if not force and GAME_EMBEDDINGS_PATH.exists() and FAISS_INDEX_PATH.exists():
+    if not force and GAME_EMBEDDINGS_PATH.exists():
         log.info("✅ Embeddings already exist. Loading from cache ...")
         return load_embeddings()
 
@@ -125,7 +124,8 @@ def build_embeddings(
     log.info(f"  Encoding complete in {time.time()-t0:.1f}s. Shape: {embeddings.shape}")
 
     # Save raw embeddings
-    np.save(str(GAME_EMBEDDINGS_PATH), embeddings.astype(np.float32))
+    # Half precision keeps the file small enough for GitHub; loading converts it back
+    np.save(str(GAME_EMBEDDINGS_PATH), embeddings.astype(np.float16))
     log.info(f"  ✅ Embeddings saved → {GAME_EMBEDDINGS_PATH}")
 
     # Save game_id → index mapping
@@ -133,62 +133,16 @@ def build_embeddings(
         pickle.dump(game_id_to_idx, f, protocol=pickle.HIGHEST_PROTOCOL)
     log.info(f"  ✅ game_id_to_idx saved → {GAME_ID_TO_IDX_PATH}")
 
-    # Build FAISS index
-    _build_faiss_index(embeddings, cfg)
-
     return embeddings, game_id_to_idx
-
-
-def _build_faiss_index(embeddings: np.ndarray, cfg) -> faiss.Index:
-    """
-    Build and save a FAISS index from the embedding matrix.
-
-    Index type:
-      - IVFFlat: Inverted File with flat (exact within cluster) search.
-        Divides vectors into `nlist` Voronoi cells. At query time, searches
-        `nprobe` cells. Excellent speed/accuracy tradeoff for 50K vectors.
-      - Flat: Exact brute-force. Used as a fallback for small datasets.
-    """
-    n_vectors, dim = embeddings.shape
-    log.info(f"Building FAISS index ({cfg.faiss_index_type}) for {n_vectors:,} vectors of dim {dim} ...")
-
-    embeddings_f32 = embeddings.astype(np.float32)
-
-    if cfg.faiss_index_type == "IVFFlat" and n_vectors > cfg.faiss_nlist * 10:
-        # IVFFlat requires training
-        quantizer = faiss.IndexFlatIP(dim)  # Inner product (cosine similarity since L2-normed)
-        index = faiss.IndexIVFFlat(quantizer, dim, cfg.faiss_nlist, faiss.METRIC_INNER_PRODUCT)
-        log.info(f"  Training IVFFlat index with nlist={cfg.faiss_nlist} ...")
-        index.train(embeddings_f32)
-        index.add(embeddings_f32)
-        index.nprobe = cfg.faiss_nprobe
-    else:
-        # Fallback to exact Flat index
-        log.info("  Using exact Flat index (dataset small enough or IVFFlat not viable).")
-        index = faiss.IndexFlatIP(dim)
-        index.add(embeddings_f32)
-
-    faiss.write_index(index, str(FAISS_INDEX_PATH))
-    log.info(f"  ✅ FAISS index saved → {FAISS_INDEX_PATH} ({index.ntotal:,} vectors)")
-    return index
 
 
 def load_embeddings() -> Tuple[np.ndarray, Dict[int, int]]:
     """Load embeddings and game_id_to_idx map from disk."""
-    embeddings = np.load(str(GAME_EMBEDDINGS_PATH))
+    embeddings = np.load(str(GAME_EMBEDDINGS_PATH)).astype(np.float32)
     with open(GAME_ID_TO_IDX_PATH, "rb") as f:
         game_id_to_idx = pickle.load(f)
     log.info(f"Loaded embeddings: {embeddings.shape}, {len(game_id_to_idx):,} game IDs.")
     return embeddings, game_id_to_idx
-
-
-def load_faiss_index(nprobe: Optional[int] = None) -> faiss.Index:
-    """Load the FAISS index from disk and set nprobe for query-time accuracy."""
-    index = faiss.read_index(str(FAISS_INDEX_PATH))
-    if nprobe is not None and hasattr(index, "nprobe"):
-        index.nprobe = nprobe
-    log.info(f"FAISS index loaded: {index.ntotal:,} vectors.")
-    return index
 
 
 def find_similar_games(
@@ -264,4 +218,3 @@ if __name__ == "__main__":
 
     embeddings, game_id_to_idx = build_embeddings(force=args.force)
     print(f"\n✅ Done. Embeddings shape: {embeddings.shape}")
-    print(f"   FAISS index: {FAISS_INDEX_PATH}")

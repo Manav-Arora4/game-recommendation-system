@@ -13,10 +13,12 @@ import { WakeUpBanner } from "./components/WakeUpBanner";
 import { CardSkeletons, ScrollProgress, rise, stagger } from "./components/fx";
 import { MotionConfig, motion } from "motion/react";
 import { useState, useEffect, lazy, Suspense } from "react";
-import { fetchRecommendations, fetchUserProfile, syncLibrary, searchGames } from "./services/api";
+import { fetchRecommendations, fetchUserProfile, syncLibrary, fetchTopToday } from "./services/api";
 
 // The chart library is large, so it only loads with this screen
 const InsightsDashboard = lazy(() => import("./components/InsightsDashboard").then((m) => ({ default: m.InsightsDashboard })));
+
+const compact = new Intl.NumberFormat("en", { notation: "compact" });
 
 type NavItem = "Home" | "For You" | "Discover" | "Wishlist" | "Library" | "Insights";
 
@@ -88,17 +90,17 @@ export default function App() {
   };
 
   const loadTrending = () => {
-    searchGames({ min_positive_ratio: 88, page_size: 8 })
+    fetchTopToday()
       .then((data) => {
         if (data?.results?.length) {
           setTrendingGames(
             data.results.map((g: any) => ({
               id: g.app_id,
               title: g.title,
-              image: g.artwork?.header || `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.app_id}/header.jpg`,
-              rating: g.positive_ratio ? g.positive_ratio / 20 : 4.8,
-              tags: g.tags?.slice(0, 2) || ["Top Rated"],
-              reasonRecommended: `${Math.round(g.positive_ratio || 90)}% Positive Reviews`,
+              image: `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.app_id}/header.jpg`,
+              rating: g.positive_ratio / 20,
+              tags: g.tags.slice(0, 2),
+              reasonRecommended: `${Math.round(g.positive_ratio)}% of ${compact.format(g.user_reviews)} reviews positive`,
             }))
           );
         }
@@ -344,7 +346,7 @@ export default function App() {
                   <div className="flex flex-wrap items-center justify-between gap-4">
                     <div>
                       <h1 className="text-2xl font-extrabold">For you</h1>
-                      <p className="text-sm text-dim">Picked from your library and playtime.</p>
+                      <p className="text-sm text-dim">Picked from your library and playtime, or popular games if none is synced.</p>
                     </div>
                     <div className="flex items-center gap-2 text-sm">
                       <button
